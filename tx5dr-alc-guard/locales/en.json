@@ -1,0 +1,11 @@
+{
+    "pluginName": "ALC Auto Gain",
+    "pluginDescription": "Trims the TX audio gain while transmitting so ALC stays near the target and never exceeds the limit.",
+    "targetPercent": "Target ALC (%)",
+    "targetPercentDescription": "ALC level to hold; gain is raised below it. Default 1.2 (raw=3, i.e. 1.18%). Decimals allowed.",
+    "maxPercent": "ALC limit (%)",
+    "maxPercentDescription": "Average ALC above this value starts cutting gain. Default 5. Decimals allowed.",
+    "windowMs": "Detection window (ms)",
+    "windowMsDescription": "Each decision uses the average over this window to ignore single spikes. Default 600; 0 means per-sample.",
+    "alcPanelTitle": "ALC Meter"
+}

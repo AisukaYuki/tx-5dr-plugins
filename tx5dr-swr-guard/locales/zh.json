@@ -1,0 +1,12 @@
+{
+    "pluginName": "驻波保护",
+    "pluginDescription": "发射驻波超过阈值时立刻切断发射、释放 PTT，并停掉所有操作员以暂停自动策略。",
+    "swrLimit": "驻波上限",
+    "swrLimitDescription": "连续 2 个表头样本超过这个值就切断发射，驻波回落后自动重新武装。可填小数，例如 2.8。",
+    "pauseAutomation": "同时暂停自动策略",
+    "pauseAutomationDescription": "切断发射后停掉所有操作员，策略停止、发射按钮不可用。需要手动重新启动操作员。默认开启。",
+    "webhookUrl": "Webhook 地址",
+    "webhookUrlDescription": "触发驻波保护时 POST 一条 JSON 到这个地址，留空则不发。需要以 http:// 或 https:// 开头。",
+    "webhookFormat": "Webhook 格式",
+    "webhookFormatDescription": "auto 会按地址自动识别（钉钉 / 企业微信 / 飞书 / Slack），也可以强制填 json、dingtalk、wecom、feishu、slack。默认 auto。"
+}

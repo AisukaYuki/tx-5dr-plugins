@@ -1,0 +1,17 @@
+# Dependencies / build output
+node_modules/
+dist/
+build/
+coverage/
+.artifacts/
+
+# Logs and local environment
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Local scratch
+*.local
+tmp/

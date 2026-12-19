@@ -1,0 +1,11 @@
+{
+    "pluginName": "ALC 自动增益",
+    "pluginDescription": "发射时按 ALC 读数自动微调发射音频增益，让 ALC 保持在目标附近、不超过上限。",
+    "targetPercent": "目标 ALC（%）",
+    "targetPercentDescription": "希望 ALC 维持的百分比。低于它就加增益。默认 1.2 —— 对应 ALC 原始值 raw=3（1.18%），可填小数。",
+    "maxPercent": "ALC 上限（%）",
+    "maxPercentDescription": "检测窗口内的平均 ALC 超过这个值就开始降增益。默认 5，可填小数。",
+    "windowMs": "检测时长（毫秒）",
+    "windowMsDescription": "每次判断都用这段时间内的平均值，避免被单个毛刺带跑；默认 600，设 0 表示逐点判断。",
+    "alcPanelTitle": "ALC 指示"
+}

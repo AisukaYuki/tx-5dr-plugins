@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QRZ.com 网页上传</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <div class="qw">
+    <header class="qw-header">
+      <div class="qw-header-main">
+        <h1 class="qw-title">QRZ.com 网页上传</h1>
+        <p class="qw-sub">用 QRZ 账号密码登录 logbook.qrz.com 网页，把本地尚未上传的 QSO 以 ADIF 形式批量上传。上传前会先与 QRZ 日志簿去重核对（已在 QRZ 上的直接本地标记为已上传），上传成功后也会把本地记录标记为已上传。去重核对与定时上传时还会把 QRZ 日志簿里已确认（Confirmed，含 LoTW 确认）的 QSO 在本地标记为“已确认”。只上传，不下载。</p>
+      </div>
+      <span class="tx5dr-chip qw-chip" id="chipConfigured">未配置</span>
+    </header>
+
+    <div class="qw-card">
+      <div class="qw-grid">
+        <div class="tx5dr-field qw-field">
+          <label class="tx5dr-label" for="username">QRZ 用户名（呼号或注册用户名）</label>
+          <input class="tx5dr-input" id="username" type="text" autocomplete="off" spellcheck="false" placeholder="例如 BG5XXX" />
+        </div>
+        <div class="tx5dr-field qw-field">
+          <label class="tx5dr-label" for="password">QRZ 密码 <span class="qw-inline-hint" id="passwordHint"></span></label>
+          <input class="tx5dr-input" id="password" type="password" autocomplete="new-password" placeholder="QRZ 登录密码" />
+        </div>
+      </div>
+
+      <div class="qw-grid">
+        <div class="tx5dr-field qw-field qw-field-time">
+          <label class="tx5dr-label" for="scheduleTime">每日定时上传（服务器本地时间）</label>
+          <input class="tx5dr-input" id="scheduleTime" type="time" step="60" />
+        </div>
+        <div class="tx5dr-field qw-field qw-field-auto">
+          <label class="qw-check" for="enabled">
+            <input type="checkbox" id="enabled" class="tx5dr-switch" />
+            <span>启用每日定时上传</span>
+          </label>
+          <div class="qw-hint">到点后自动上传所有尚未标记为已上传的 QSO。若当天该时刻已过再保存设置，从次日开始执行。</div>
+        </div>
+      </div>
+
+      <div class="tx5dr-field qw-field qw-twofa" id="twofaRow" hidden>
+        <label class="tx5dr-label" for="twofactorCode">两步验证码（6 位）</label>
+        <input class="tx5dr-input" id="twofactorCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="仅登录测试时需要，不会被保存" />
+        <div class="qw-hint">你的 QRZ 账号开启了两步验证。请输入验证器中的验证码后再点“测试登录”。</div>
+      </div>
+
+      <div class="tx5dr-actions qw-actions">
+        <button class="tx5dr-button tx5dr-button--primary" id="btnSave" type="button">保存设置</button>
+        <button class="tx5dr-button" id="btnTest" type="button">测试登录</button>
+        <button class="tx5dr-button" id="btnUpload" type="button">立即上传</button>
+        <button class="tx5dr-button" id="btnReconcile" type="button" title="读取 QRZ 日志簿现有记录：把本地日志中已在 QRZ 上、但还没标记为已上传的 QSO 标为已上传，并把 QRZ 已确认（Confirmed）的 QSO 在本地标为已确认（不会向 QRZ 上传或修改数据）">去重核对</button>
+        <span class="qw-spacer"></span>
+        <button class="tx5dr-button tx5dr-button--quiet" id="btnClose" type="button">关闭</button>
+      </div>
+    </div>
+
+    <div class="qw-msg" id="message" hidden role="status"></div>
+
+    <div class="qw-card qw-status">
+      <div class="qw-stat-head">
+        <span class="qw-stat-title">状态</span>
+        <span class="tx5dr-chip qw-chip" id="chipSession">会话：—</span>
+        <span class="tx5dr-chip qw-chip" id="chipBusy" hidden>上传中…</span>
+        <span class="qw-spacer"></span>
+        <span class="qw-muted" id="stCallsign"></span>
+      </div>
+      <div class="qw-stat-grid">
+        <div class="qw-stat">
+          <div class="qw-stat-label">本地日志簿</div>
+          <div class="qw-stat-value" id="stCounts">—</div>
+        </div>
+        <div class="qw-stat">
+          <div class="qw-stat-label">最近一次上传</div>
+          <div class="qw-stat-value" id="stLast">—</div>
+        </div>
+        <div class="qw-stat">
+          <div class="qw-stat-label">最后一次成功</div>
+          <div class="qw-stat-value" id="stSuccess">—</div>
+        </div>
+        <div class="qw-stat">
+          <div class="qw-stat-label">每日定时</div>
+          <div class="qw-stat-value" id="stSchedule">—</div>
+        </div>
+        <div class="qw-stat">
+          <div class="qw-stat-label">最近去重核对</div>
+          <div class="qw-stat-value" id="stReconcile">—</div>
+        </div>
+        <div class="qw-stat">
+          <div class="qw-stat-label">本地已确认</div>
+          <div class="qw-stat-value" id="stReceived">—</div>
+        </div>
+      </div>
+      <div class="qw-error" id="stError" hidden></div>
+<div class="qw-hint qw-foot">上传凭据只保存在本机 TX-5DR 的插件数据里；密码不会回显到页面。与内置的“QRZ.com（API / API Key）”同步相互独立，可同时保留。手动点「去重核对」每次都会重新读取 QRZ 日志簿确认当前状态（同时同步已上传标记与 QRZ 确认状态）；上传前自动核对在 10 分钟内复用已读列表，且仅在有本地待上传记录时才访问 QRZ。点「立即上传」或「去重核对」后任务在后台排队执行（可关闭本页），状态每 5 秒自动刷新。</div>
+    </div>
+  </div>
+  <script src="settings.js"></script>
+</body>
+</html>

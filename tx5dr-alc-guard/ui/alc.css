@@ -1,0 +1,112 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  font-family: var(--tx5dr-font, 'Inter', system-ui, -apple-system, sans-serif);
+  background: var(--tx5dr-bg, #18181b);
+  color: var(--tx5dr-text, #fafafa);
+  font-size: var(--tx5dr-font-size-sm, 13px);
+}
+
+.alc {
+  min-width: 210px;
+  padding: var(--tx5dr-spacing-md, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tx5dr-text-secondary, #a1a1aa);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.head .spacer { flex: 1; }
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tx5dr-border, #3f3f46);
+  flex: none;
+}
+
+.dot.tx {
+  background: var(--tx5dr-danger, #ef4444);
+  box-shadow: 0 0 6px var(--tx5dr-danger, #ef4444);
+}
+
+.gain {
+  font-family: var(--tx5dr-font-mono, ui-monospace, monospace);
+  color: var(--tx5dr-text, #fafafa);
+}
+
+.value {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--tx5dr-font-mono, ui-monospace, monospace);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.value small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--tx5dr-text-secondary, #a1a1aa);
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tx5dr-bg-content, #27272a);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: var(--tx5dr-success, #22c55e);
+  transition: width 180ms linear, background-color 180ms linear;
+}
+
+.fill.warn { background: var(--tx5dr-warning, #f59e0b); }
+.fill.danger { background: var(--tx5dr-danger, #ef4444); }
+
+.mark {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  opacity: 0.8;
+}
+
+.mark.target { background: var(--tx5dr-primary, #3b82f6); }
+.mark.max { background: var(--tx5dr-danger, #ef4444); }
+
+.rows {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  color: var(--tx5dr-text-secondary, #a1a1aa);
+  font-size: 11px;
+}
+
+.rows div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rows b {
+  color: var(--tx5dr-text, #fafafa);
+  font-family: var(--tx5dr-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 600;
+}

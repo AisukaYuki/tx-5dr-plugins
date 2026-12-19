@@ -1,0 +1,6 @@
+{
+    "pluginName": "Tune Guard",
+    "pluginDescription": "Drops RF power to a configured level while tuning, restores it afterwards, and hides the expected playback interruption.",
+    "tunePowerPercent": "Tune power (%)",
+    "tunePowerPercentDescription": "Transmit power used while tuning, as a percentage of full power. The FT-891 bottoms out at 5% (5 W on a 100 W rig); decimals allowed. Default 5."
+}

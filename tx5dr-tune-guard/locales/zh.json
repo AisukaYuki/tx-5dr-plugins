@@ -1,0 +1,6 @@
+{
+    "pluginName": "天调保护",
+    "pluginDescription": "触发天调时临时把功率降到设定值，调完恢复，并屏蔽调谐结束时必然出现的 playback interrupted。",
+    "tunePowerPercent": "调谐功率（%）",
+    "tunePowerPercentDescription": "调谐期间使用的发射功率，按满功率的百分比。FT-891 下限是 5%（100W 机即 5W），可填小数。默认 5。"
+}

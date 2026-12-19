@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="alcPanelTitle">ALC Meter</title>
+  <link rel="stylesheet" href="alc.css" />
+</head>
+<body>
+  <div class="alc">
+    <div class="head">
+      <span class="dot" id="dot"></span>
+      <span id="state">—</span>
+      <span class="spacer"></span>
+      <span class="gain" id="gain">—</span>
+    </div>
+
+    <div class="value"><span id="current">—</span><small>%</small></div>
+
+    <div class="bar">
+      <div class="fill" id="fill"></div>
+      <i class="mark target" id="markTarget"></i>
+      <i class="mark max" id="markMax"></i>
+    </div>
+
+    <div class="rows">
+      <div><span data-i18n="alcAverage">Average</span><b id="avg">—</b></div>
+      <div><span data-i18n="alcTarget">Target</span><b id="target">—</b></div>
+      <div><span data-i18n="alcMax">Max</span><b id="max">—</b></div>
+    </div>
+  </div>
+  <script src="alc.js"></script>
+</body>
+</html>

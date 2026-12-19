@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "tx5dr-digital-mode-enforce",
+  "version": "1.0.0",
+  "minPluginApiVersion": "2.5.0",
+  "apiVersion": 2,
+  "type": "utility",
+  "instanceScope": "global",
+  "permissions": []
+}

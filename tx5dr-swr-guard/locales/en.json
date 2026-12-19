@@ -1,0 +1,12 @@
+{
+    "pluginName": "SWR Guard",
+    "pluginDescription": "Hard-cuts transmission and releases PTT when SWR exceeds the limit, then stops all operators to pause automation.",
+    "swrLimit": "SWR limit",
+    "swrLimitDescription": "Cut transmission after two consecutive meter samples above this value; re-arms once SWR recovers. Decimals allowed, e.g. 2.8.",
+    "pauseAutomation": "Pause automation too",
+    "pauseAutomationDescription": "After the cut, stop every operator so strategies halt and the TX button is disabled. Operators must be started manually again. Default on.",
+    "webhookUrl": "Webhook URL",
+    "webhookUrlDescription": "POST a JSON payload here when SWR protection trips. Leave empty to disable. Must start with http:// or https://.",
+    "webhookFormat": "Webhook format",
+    "webhookFormatDescription": "auto detects the provider from the URL (DingTalk / WeCom / Feishu / Slack). Force one with json, dingtalk, wecom, feishu or slack. Default auto."
+}

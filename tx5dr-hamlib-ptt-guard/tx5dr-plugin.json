@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "tx5dr-hamlib-ptt-guard",
+  "version": "2.0.0",
+  "minPluginApiVersion": "2.5.0",
+  "apiVersion": 2,
+  "type": "utility",
+  "instanceScope": "global",
+  "permissions": [],
+  "description": "Bound every PTT write with a hard timeout and retry PTT-off (mode independent)."
+}
