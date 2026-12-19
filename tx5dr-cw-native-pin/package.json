@@ -21,6 +21,10 @@
       {
         "to": "tx5dr-plugin.json",
         "from": "tx5dr-plugin.json"
+      },
+      {
+        "to": "addon",
+        "from": "addon"
       }
     ],
     "categories": [

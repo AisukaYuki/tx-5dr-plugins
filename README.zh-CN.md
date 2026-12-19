@@ -37,7 +37,7 @@ tx-5dr-plugins/
     README.md
   tx5dr-cqww-cw/              # 比赛助手（index.mjs、ui/、locales/）
   tx5dr-alc-guard/
-  tx5dr-cw-native-pin/
+  tx5dr-cw-native-pin/        # 另含 addon/cw-keyer-pin/（@tx5dr/cw-keyer-pin 源码与 Linux x64 预编译版）
   tx5dr-cw-safe-keying/
   tx5dr-digital-mode-enforce/
   tx5dr-ft891-power/
@@ -50,7 +50,7 @@ tx-5dr-plugins/
 
 ## 这些插件是怎么工作的
 
-- 全部是 TX-5DR **插件 API v2 的运行时插件**：不写 systemd drop-in，不改 `/usr/share/tx5dr` 下的文件，本仓库也不带预编译的原生二进制。
+- 全部是 TX-5DR **插件 API v2 的运行时插件**：不写 systemd drop-in，不改 `/usr/share/tx5dr` 下的文件。仓库里唯一的原生二进制是 `tx5dr-cw-native-pin/addon/cw-keyer-pin/` 里随附的可选 `@tx5dr/cw-keyer-pin` addon 副本（仅当宿主自带的副本缺失或加载失败时才会用到）。
 - 纯 ESM JavaScript，**没有构建步骤**：`package.json` 里的 `scripts.build` 是空操作，`tx5drPlugin.entry` 一般是 `index.js`（`tx5dr-cqww-cw` 为 `index.mjs`）；TX-5DR 实际读取的是运行时清单 `tx5dr-plugin.json`（schema 版本 1）。
 - 所有钩子都在运行时装到宿主已加载的模块原型上，TX-5DR 升级后无需重新打补丁。
 - 对于宿主打包成 chunk、没有静态导出的符号，插件会在运行时定位（`resolveTx5drModule()` / `resolveBundleExport()`），和其他自写插件做法一致。
@@ -71,7 +71,7 @@ sudo systemctl restart tx5dr
 ## 兼容性
 
 - 在 **TX-5DR 1.1.0 nightly**（插件 API 2.8）+ **Yaesu FT-891** 上开发和验证；多数钩子是为了绕开 FT-891 / CAT / CP2105 的具体问题。
-- `tx5dr-cw-native-pin` 仅支持 Linux（使用 Linux 串口 ioctl），并且需要宿主自带的 `@tx5dr/cw-keyer-pin` 原生 addon（位于 `node_modules`）。
+- `tx5dr-cw-native-pin` 仅支持 Linux（使用 Linux 串口 ioctl）。它优先用宿主 `node_modules` 里的 `@tx5dr/cw-keyer-pin` 原生 addon，没有或加载失败时使用插件自带的副本（`addon/cw-keyer-pin/`：源码 + 预编译 Linux x64 二进制；其它架构的重新编译方法见该插件 README）。
 - 其余插件按名称包装宿主类；如果以后 TX-5DR 移除了对应符号，插件会保持 inactive 并在日志里写明确错误，不会破坏其他功能。
 - `tx5dr-alc-guard` 与 `tx5dr-qrz-web-upload` 要求插件 API ≥ 2.6.0，其余要求 ≥ 2.5.0。
 
@@ -84,4 +84,4 @@ sudo systemctl restart tx5dr
 
 ## 许可证
 
-本个人集合暂未声明许可证。再分发前请联系仓库所有者。
+本个人集合暂未声明许可证。再分发前请联系仓库所有者。`tx5dr-cw-native-pin/addon/cw-keyer-pin/` 里随附的 addon 采用 MIT 许可证（见其 `package.json`）。

@@ -81,6 +81,8 @@ async function resolveTx5drModule(relPath) {
 const PLUGIN_NAME = 'tx5dr-cw-native-pin';
 const CW_DIST_REL = 'packages/server/dist/cw';
 const ADDON_REL = 'node_modules/@tx5dr/cw-keyer-pin/index.js';
+// 宿主没有自带 addon 时（例如干净环境/旧安装），使用插件目录里随仓库发布的副本。
+const BUNDLED_ADDON_REL = 'addon/cw-keyer-pin/index.js';
 let CW_DIST = null;
 let ADDON_PATH = null;
 const MARK = Symbol.for(`${PLUGIN_NAME}.wrapped`);
@@ -211,6 +213,32 @@ async function resolveBundleExport(symbol) {
     return null;
 }
 
+/**
+ * 解析插件自带（相对本文件）的 @tx5dr/cw-keyer-pin 副本。
+ * 仓库里的 addon/cw-keyer-pin/ 含源码、package.json 与 Linux x64 预编译产
+ * 物（prebuilt/linux-x64/cw_keyer_pin.node）；其它平台/架构请自行 node-gyp
+ * rebuild（见 README）。仅在宿主 node_modules 里找不到 addon 时兜底。
+ */
+async function resolveBundledAddon() {
+    try {
+        const [fsMod, pathMod, urlMod] = await Promise.all([
+            import('node:fs'),
+            import('node:path'),
+            import('node:url'),
+        ]);
+        const path = pathMod.default ?? pathMod;
+        const selfDir = path.dirname(urlMod.fileURLToPath(import.meta.url));
+        const candidate = path.join(selfDir, ...BUNDLED_ADDON_REL.split('/'));
+        if (fsMod.existsSync(candidate)) {
+            return urlMod.pathToFileURL(candidate).href;
+        }
+    }
+    catch {
+        // 忽略：按“没有自带副本”处理
+    }
+    return null;
+}
+
 export default {
     apiVersion: 2,
     name: PLUGIN_NAME,
@@ -229,25 +257,50 @@ export default {
             return;
         }
         CW_DIST = (await resolveTx5drModule(CW_DIST_REL));
-        ADDON_PATH = (await resolveTx5drModule(ADDON_REL));
-        log?.info?.('module path resolved', { dist: CW_DIST, addon: ADDON_PATH });
 
-        let binding;
-        try {
-            const module = await import(ADDON_PATH);
-            binding = module?.default ?? module;
+        // 依次尝试：宿主自带的 @tx5dr/cw-keyer-pin → 插件仓库里随附的副本。
+        // 宿主副本存在但加载失败（ABI 不匹配、setPin 缺失等）时也会落到自带副本。
+        const candidates = [];
+        const hostAddon = await resolveTx5drModule(ADDON_REL);
+        if (hostAddon) {
+            candidates.push(hostAddon);
         }
-        catch (error) {
+        const bundledAddon = await resolveBundledAddon();
+        if (bundledAddon && bundledAddon !== hostAddon) {
+            candidates.push(bundledAddon);
+        }
+        let binding = null;
+        for (const candidate of candidates) {
+            try {
+                const module = await import(candidate);
+                const candidateBinding = module?.default ?? module;
+                if (typeof candidateBinding?.setPin === 'function') {
+                    binding = candidateBinding;
+                    ADDON_PATH = candidate;
+                    break;
+                }
+                log?.warn?.('CW native pin: addon loaded but setPin is missing, trying next candidate', {
+                    path: candidate,
+                });
+            }
+            catch (error) {
+                log?.warn?.('CW native pin: cannot load addon candidate', {
+                    path: candidate,
+                    error: errText(error),
+                });
+            }
+        }
+        if (!binding) {
             log.error('CW native pin: cannot load @tx5dr/cw-keyer-pin, plugin inactive', {
-                path: ADDON_PATH,
-                error: errText(error),
+                candidates,
             });
             return;
         }
-        if (typeof binding?.setPin !== 'function') {
-            log.error('CW native pin: addon loaded but setPin is missing, plugin inactive');
-            return;
-        }
+        log?.info?.('module path resolved', {
+            dist: CW_DIST,
+            addon: ADDON_PATH,
+            bundledAddon: ADDON_PATH === bundledAddon,
+        });
         const nativeSetPin = binding.setPin;
 
         let module;
