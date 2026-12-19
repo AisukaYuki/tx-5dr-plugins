@@ -1,15 +1,10 @@
 {
   "schemaVersion": 1,
   "name": "tx5dr-qrz-web-upload",
-  "version": "1.2.1",
+  "version": "2.0.0",
   "minPluginApiVersion": "2.6.0",
   "apiVersion": 2,
   "type": "utility",
   "instanceScope": "global",
-  "permissions": [
-    "network",
-    "logbook:read",
-    "logbook:write",
-    "logbook:sync"
-  ]
+  "permissions": ["network", "logbook:read", "logbook:write", "logbook:sync"]
 }

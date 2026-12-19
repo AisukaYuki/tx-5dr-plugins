@@ -10,13 +10,13 @@
     password: $("password"),
     passwordHint: $("passwordHint"),
     scheduleTime: $("scheduleTime"),
+    intervalHours: $("intervalHours"),
     enabled: $("enabled"),
     twofaRow: $("twofaRow"),
     twofactorCode: $("twofactorCode"),
     btnSave: $("btnSave"),
     btnTest: $("btnTest"),
     btnUpload: $("btnUpload"),
-    btnReconcile: $("btnReconcile"),
     btnClose: $("btnClose"),
     message: $("message"),
     stCallsign: $("stCallsign"),
@@ -24,14 +24,13 @@
     stLast: $("stLast"),
     stSuccess: $("stSuccess"),
     stSchedule: $("stSchedule"),
-    stReconcile: $("stReconcile"),
-    stReceived: $("stReceived"),
+    stInterval: $("stInterval"),
     stError: $("stError"),
   };
 
   let callsign = "";
   let state = null;
-  let busyAction = ""; // "" | "save" | "test" | "upload" | "reconcile"
+  let busyAction = ""; // "" | "save" | "test" | "upload"
   let formFilled = false;
   let resizeTimer = null;
   let pollTimer = null;
@@ -65,7 +64,8 @@
   }
 
   function triggerLabel(t) {
-    if (t === "scheduled") return "定时";
+    if (t === "scheduled") return "每日定时";
+    if (t === "interval") return "间隔定时";
     if (t === "manual") return "手动";
     return "";
   }
@@ -103,26 +103,23 @@
   function updateButtons() {
     const busy = busyAction !== "";
     const remoteBusy = !!(state && state.busy);
-    const remoteReconciling = !!(state && state.reconciling);
-    const lockActions = busy || remoteBusy || remoteReconciling;
+    const lockActions = busy || remoteBusy;
     el.btnSave.disabled = busy;
     el.btnTest.disabled = lockActions;
     el.btnUpload.disabled = lockActions;
-    el.btnReconcile.disabled = lockActions;
     el.btnSave.textContent = busyAction === "save" ? "保存中…" : "保存设置";
     el.btnTest.textContent = busyAction === "test" ? "登录中…" : "测试登录";
     el.btnUpload.textContent = busyAction === "upload" ? "上传中…" : "立即上传";
-    el.btnReconcile.textContent = busyAction === "reconcile" ? "核对中…" : "去重核对";
     const uploading = remoteBusy || busyAction === "upload";
-    const reconciling = remoteReconciling || busyAction === "reconcile";
-    el.chipBusy.hidden = !(uploading || reconciling);
-    if (!el.chipBusy.hidden) el.chipBusy.textContent = uploading ? "上传中…" : "核对中…";
+    el.chipBusy.hidden = !uploading;
+    if (!el.chipBusy.hidden) el.chipBusy.textContent = "上传中…";
   }
 
   function fillForm(st, force) {
     if (force || !formFilled) {
       el.username.value = st.username || "";
-      el.scheduleTime.value = st.scheduleTime || "09:00";
+      el.scheduleTime.value = st.scheduleTime === null || st.scheduleTime === undefined ? "09:00" : st.scheduleTime;
+      el.intervalHours.value = String(st.intervalHours === null || st.intervalHours === undefined ? 0 : st.intervalHours);
       el.enabled.checked = st.enabled !== false;
       el.password.value = "";
       formFilled = true;
@@ -135,7 +132,8 @@
     return {
       username: el.username.value.trim(),
       password: el.password.value,
-      scheduleTime: el.scheduleTime.value || "09:00",
+      scheduleTime: el.scheduleTime.value,
+      intervalHours: el.intervalHours.value === "" ? 0 : Number(el.intervalHours.value),
       enabled: !!el.enabled.checked,
       twofactorCode: el.twofactorCode.value.trim(),
     };
@@ -171,8 +169,14 @@
 
     el.stSuccess.textContent = st.lastSuccessAt ? fmtTime(st.lastSuccessAt) : "—";
 
-    let sched = st.enabled ? "每天 " + (st.scheduleTime || "09:00") : "已关闭";
-    if (st.enabled) {
+    // 每日定时
+    let sched;
+    if (!st.enabled) {
+      sched = "已关闭";
+    } else if (!st.scheduleTime) {
+      sched = "未设置（留空）";
+    } else {
+      sched = "每天 " + st.scheduleTime;
       const today = dateKey(new Date());
       if (st.lastRunDate === today) {
         sched += "（今日已执行）";
@@ -186,23 +190,17 @@
     }
     el.stSchedule.textContent = sched;
 
-    if (st.lastReconcileError) {
-      el.stReconcile.textContent = fmtTime(st.lastReconcileFinishedAt || st.lastReconcileAt) + " · 失败：" + st.lastReconcileError;
-    } else if (st.lastReconcileAt) {
-      let rec =
-        fmtTime(st.lastReconcileAt) +
-        " · QRZ 命中 " + (st.lastReconcileMatched || 0) + " 条，本地标记 " + (st.lastReconcileUpdated || 0) + " 条，未找到 " + (st.lastReconcileUnmatched || 0) + " 条";
-      if (st.lastReconcileConfirmError) {
-        rec += " · 确认同步失败：" + st.lastReconcileConfirmError;
-      } else if (st.lastReconcileConfirmedRows) {
-        rec += " · QRZ 已确认 " + st.lastReconcileConfirmedRows + " 条，匹配 " + (st.lastReconcileConfirmMatched || 0) + " 条，新标记已确认 " + (st.lastReconcileConfirmUpdated || 0) + " 条";
-      }
-      el.stReconcile.textContent = rec;
+    // 间隔定时
+    let intervalText;
+    if (!st.enabled) {
+      intervalText = "已关闭";
+    } else if (Number(st.intervalHours) > 0) {
+      intervalText = "每 " + st.intervalHours + " 小时";
+      if (st.lastIntervalTriggerAt) intervalText += "（上次触发 " + fmtTime(st.lastIntervalTriggerAt) + "）";
     } else {
-      el.stReconcile.textContent = "—";
+      intervalText = "未启用（0）";
     }
-
-    el.stReceived.textContent = st.receivedCount === null || st.receivedCount === undefined ? "—" : String(st.receivedCount);
+    el.stInterval.textContent = intervalText;
 
     if (st.lastError) {
       el.stError.hidden = false;
@@ -300,26 +298,6 @@
     }
   }
 
-  async function onReconcile() {
-    if (busyAction) return;
-    setBusy("reconcile");
-    showMessage("正在提交去重核对请求…", "info");
-    try {
-      const r = await invoke("reconcileNow", {});
-      if (r && r.state) renderState(r.state);
-      if (r && r.started) {
-        showMessage(r.message || "已开始去重核对…", "info");
-      } else {
-        showMessage(r && r.message ? r.message : r && r.success ? "去重核对完成。" : "去重核对失败。", r && r.success ? "success" : "danger");
-      }
-      refresh();
-    } catch (e) {
-      showMessage("去重核对失败：" + errText(e), "danger");
-    } finally {
-      setBusy("");
-    }
-  }
-
   async function init() {
     try {
       await window.tx5dr.ready;
@@ -335,7 +313,6 @@
     el.btnSave.addEventListener("click", onSave);
     el.btnTest.addEventListener("click", onTest);
     el.btnUpload.addEventListener("click", onUpload);
-    el.btnReconcile.addEventListener("click", onReconcile);
     el.btnClose.addEventListener("click", function () {
       try {
         if (typeof window.tx5dr.requestClose === "function") window.tx5dr.requestClose();

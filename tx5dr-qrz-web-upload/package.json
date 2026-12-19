@@ -1,6 +1,6 @@
 {
   "name": "tx5dr-plugin-tx5dr-qrz-web-upload",
-  "version": "1.2.1",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "main": "index.js",
@@ -10,7 +10,7 @@
   "tx5drPlugin": {
     "pluginName": "tx5dr-qrz-web-upload",
     "title": "QRZ.com Web Upload",
-    "description": "Uploads local QSOs to QRZ Logbook via a QRZ website login (account and password), with scheduling, de-duplication and confirmation sync.",
+    "description": "Uploads local QSOs to QRZ Logbook via a QRZ website login (account and password). Upload only, with daily and every-N-hours scheduling.",
     "minPluginApiVersion": "2.6.0",
     "entry": "index.js",
     "include": [
@@ -29,10 +29,6 @@
       {
         "to": "qrz-web-client.js",
         "from": "qrz-web-client.js"
-      },
-      {
-        "to": "qrz-logbook-list.js",
-        "from": "qrz-logbook-list.js"
       }
     ],
     "categories": [
@@ -45,7 +41,7 @@
       "logbook",
       "adif",
       "upload",
-      "sync"
+      "schedule"
     ]
   }
 }
