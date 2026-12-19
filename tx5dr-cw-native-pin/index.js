@@ -81,7 +81,7 @@ async function resolveTx5drModule(relPath) {
 const PLUGIN_NAME = 'tx5dr-cw-native-pin';
 const CW_DIST_REL = 'packages/server/dist/cw';
 const ADDON_REL = 'node_modules/@tx5dr/cw-keyer-pin/index.js';
-// 宿主没有自带 addon 时（例如干净环境/旧安装），使用插件目录里随仓库发布的副本。
+// 宿主 node_modules 里没有可用的 addon 时（TX-5DR 并不自带它），使用插件目录里随仓库发布的副本。
 const BUNDLED_ADDON_REL = 'addon/cw-keyer-pin/index.js';
 let CW_DIST = null;
 let ADDON_PATH = null;
@@ -258,7 +258,7 @@ export default {
         }
         CW_DIST = (await resolveTx5drModule(CW_DIST_REL));
 
-        // 依次尝试：宿主自带的 @tx5dr/cw-keyer-pin → 插件仓库里随附的副本。
+        // 依次尝试：宿主 node_modules 里的 @tx5dr/cw-keyer-pin（旧补丁方案留下的）→ 插件仓库里随附的副本。
         // 宿主副本存在但加载失败（ABI 不匹配、setPin 缺失等）时也会落到自带副本。
         const candidates = [];
         const hostAddon = await resolveTx5drModule(ADDON_REL);

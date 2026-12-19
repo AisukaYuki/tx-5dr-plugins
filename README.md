@@ -50,7 +50,7 @@ Every plugin directory is self-contained: source, runtime manifest, optional `ui
 
 ## How these plugins work
 
-- They are **runtime plugins** for the TX-5DR plugin API v2. There are no systemd drop-ins and no patched files under `/usr/share/tx5dr`. The only native binary in this repository is the optional bundled copy of the TX-5DR `@tx5dr/cw-keyer-pin` addon under `tx5dr-cw-native-pin/addon/cw-keyer-pin/` (used only when the host's own copy is missing or fails to load).
+- They are **runtime plugins** for the TX-5DR plugin API v2. There are no systemd drop-ins and no patched files under `/usr/share/tx5dr`. The only native binary in this repository is the bundled copy of the `@tx5dr/cw-keyer-pin` addon under `tx5dr-cw-native-pin/addon/cw-keyer-pin/` — an addon from the earlier local patch, **not** shipped by TX-5DR (used when the host has no usable copy, e.g. on a clean install).
 - They are plain ESM JavaScript — **no build step**. In `package.json`, `scripts.build` is a no-op and `tx5drPlugin.entry` is `index.js` (or `index.mjs` for `tx5dr-cqww-cw`). TX-5DR itself reads the runtime manifest `tx5dr-plugin.json` (schema version 1).
 - Hooks are installed at runtime onto the running host modules; they survive TX-5DR upgrades without re-applying anything.
 - Where a symbol is not statically exported from the host's bundled server chunks, the plugins locate it at runtime (`resolveTx5drModule()` / `resolveBundleExport()`), exactly as the other self-written plugins do.
@@ -73,7 +73,7 @@ On Windows, copy the plugin directory into TX-5DR's data directory `plugins` fol
 ## Compatibility
 
 - Developed and tested against **TX-5DR 1.1.0 nightly** builds (plugin API 2.8) with a **Yaesu FT-891**; most hooks exist to work around FT-891 / CAT / CP2105 quirks.
-- `tx5dr-cw-native-pin` is Linux-only (it uses Linux serial ioctls). It uses the `@tx5dr/cw-keyer-pin` native addon from the host's `node_modules` when available, and otherwise the copy bundled with the plugin (`addon/cw-keyer-pin/`, sources plus a prebuilt Linux x64 binary; see the plugin README for how to rebuild it on other architectures).
+- `tx5dr-cw-native-pin` is Linux-only (it uses Linux serial ioctls). It needs the `@tx5dr/cw-keyer-pin` native addon, which TX-5DR does not ship; it prefers a copy already present in the host's `node_modules` (left by the earlier patch) and otherwise uses the copy bundled with the plugin (`addon/cw-keyer-pin/`, sources plus a prebuilt Linux x64 binary; see the plugin README for how to rebuild it on other architectures).
 - The other plugins wrap host classes by name. If a future TX-5DR version removes one of those symbols, the plugin stays inactive and writes a clear error to the journal instead of breaking anything.
 - `tx5dr-alc-guard` and `tx5dr-qrz-web-upload` require plugin API 2.6.0 or newer; the rest require 2.5.0.
 

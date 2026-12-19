@@ -8,7 +8,7 @@
 
 `@serialport/bindings-cpp`'s `port.set()` reads the modem bits with `TIOCMGET` and writes them back with `TIOCMSET`. On some USB-serial bridges — notably the second interface (ECI) of a Silicon Labs **CP2105** (often used as the CW keying port on FT-891 setups with a dual-UART cable) — `TIOCMSET` on that interface returns `ENOTTY` ("Inappropriate ioctl for device"), so `setControlLines()` fails and the CW key never closes. The bit-wise ioctls `TIOCMBIS` (set bits) and `TIOCMBIC` (clear bits) work on the same device.
 
-TX-5DR ships the native addon `@tx5dr/cw-keyer-pin` whose `setPin(fd, 'dtr'|'rts', level)` performs exactly that. This plugin swaps it in.
+The native addon `@tx5dr/cw-keyer-pin` — originally written for the earlier local patch, **not** part of the TX-5DR source repository and not shipped by TX-5DR — exposes `setPin(fd, 'dtr'|'rts', level)` that performs exactly that. This plugin swaps it in. A copy is bundled in this repository under `addon/cw-keyer-pin/`.
 
 ## What it does
 
@@ -29,7 +29,7 @@ TX-5DR ships the native addon `@tx5dr/cw-keyer-pin` whose `setPin(fd, 'dtr'|'rts
 
 ## Bundled addon (`addon/cw-keyer-pin/`)
 
-TX-5DR ships `@tx5dr/cw-keyer-pin` in its own `node_modules`, but to make this plugin usable where that copy is missing or unusable, the addon is bundled here (source plus a prebuilt binary):
+TX-5DR does **not** ship `@tx5dr/cw-keyer-pin`: it is not referenced anywhere in the TX-5DR source repository or its server bundles. The author's host has it in `node_modules` only because the earlier patch-era build installed it there (`npm ls` reports it as `extraneous`). To make this plugin work on a clean TX-5DR installation, the addon is bundled here (source plus a prebuilt binary):
 
 ```
 addon/cw-keyer-pin/
@@ -58,7 +58,7 @@ node -e "console.log(typeof require('./').setPin)"   # → function
 
 The build output under `build/` is git-ignored; if you want to keep a locally built binary for your own architecture, copy it to `prebuilt/<platform>-<arch>/cw_keyer_pin.node`.
 
-**Provenance / changes**: source files copied unmodified from the `@tx5dr/cw-keyer-pin@1.0.0` package shipped with TX-5DR; only its `index.js` loader was extended to try the `prebuilt/` path. License: MIT (as declared in its `package.json`).
+**Provenance / changes**: source files copied unmodified from the `@tx5dr/cw-keyer-pin@1.0.0` package built for the author's earlier local patch (installed at `node_modules/@tx5dr/cw-keyer-pin` on the HAM host); only its `index.js` loader was extended to try the `prebuilt/` path. License: MIT (as declared in its `package.json`).
 
 ## Notes
 
@@ -76,7 +76,7 @@ The build output under `build/` is git-ignored; if you want to keep a locally bu
 
 - 插件在运行时加载 `@tx5dr/cw-keyer-pin` 原生 addon，替换 `CWKeyerHardware.prototype.setControlLines`：对串口 fd 的 `dtr` / `rts` 分别调用 `setPin(fd,'dtr'|'rts', level)`。
 - 找不到 fd、addon 不可用或 ioctl 抛错时，自动退回原来的 `SerialPort.set()`，不会让键控彻底哑掉。
-- **仅 Linux**。addon 的查找顺序：先宿主 `node_modules/@tx5dr/cw-keyer-pin/index.js`（TX-5DR 自带），找不到或加载失败/没有 `setPin` 时用本仓库自带的 `addon/cw-keyer-pin/`（源码 + 预编译 Linux x64 二进制）。在 addon 的 `index.js` 里，二进制按 `build/Release` → `build/Debug` → `prebuilt/<platform>-<arch>/cw_keyer_pin.node` 依次尝试。
+- **仅 Linux**。`@tx5dr/cw-keyer-pin` 不是 TX-5DR 官方源码的一部分（TX-5DR 源码仓库、npm 依赖里都没有它）；作者宿主机的 `node_modules` 里有它，只是之前本地补丁阶段自己编译装进去的（`npm ls` 显示 `extraneous`）。干净安装的 TX-5DR 没有它，所以本仓库随插件一起提供。addon 的查找顺序：先宿主 `node_modules/@tx5dr/cw-keyer-pin/index.js`（若存在），找不到或加载失败/没有 `setPin` 时用本仓库自带的 `addon/cw-keyer-pin/`（源码 + 预编译 Linux x64 二进制）。在 addon 的 `index.js` 里，二进制按 `build/Release` → `build/Debug` → `prebuilt/<platform>-<arch>/cw_keyer_pin.node` 依次尝试。
 - **自带 addon 说明**（`addon/cw-keyer-pin/`）：`binding.gyp`、`cw_keyer_pin.c`（N-API，`setPin` 走 `TIOCMBIS/TIOCMBIC`）、`index.js`（加载器：额外尝试 `prebuilt/`）、`index.d.ts`、`package.json`（`@tx5dr/cw-keyer-pin@1.0.0`，MIT，devDependency `node-gyp ^11.2.0`）、`package-lock.json`、`prebuilt/linux-x64/cw_keyer_pin.node`（16,368 字节，ELF 64 位 x86-64，N-API 不绑定 Node 大版本，SHA-256 `c9a1ab6ab08407cf6f437c88060ddb9cefeef91e000c704ebe468d7200057dbb`）。
-- **其他架构/平台**：在目标 Linux 机器上装好 Node.js 18+、Python 3、make、C 编译器（如 `sudo apt install build-essential python3`）后：`cd <插件目录>/addon/cw-keyer-pin && npm install`（或 `npx node-gyp rebuild`），产物为 `build/Release/cw_keyer_pin.node`（`build/` 已被 git 忽略）；可自行复制到 `prebuilt/<platform>-<arch>/`。源码与 TX-5DR 自带的 `@tx5dr/cw-keyer-pin@1.0.0` 一致，仅 `index.js` 增加了 `prebuilt/` 查找；许可证 MIT。
+- **其他架构/平台**：在目标 Linux 机器上装好 Node.js 18+、Python 3、make、C 编译器（如 `sudo apt install build-essential python3`）后：`cd <插件目录>/addon/cw-keyer-pin && npm install`（或 `npx node-gyp rebuild`），产物为 `build/Release/cw_keyer_pin.node`（`build/` 已被 git 忽略）；可自行复制到 `prebuilt/<platform>-<arch>/`。源码与作者宿主机上旧补丁方案编译的 `@tx5dr/cw-keyer-pin@1.0.0` 一致（TX-5DR 并不自带），仅 `index.js` 增加了 `prebuilt/` 查找；许可证 MIT。
 - 不需要设置项、不申请权限；最低插件 API 2.5.0。卸载时恢复原方法。启动日志 `module path resolved { dist, addon, bundledAddon }` 会显示实际使用的 addon 路径。
