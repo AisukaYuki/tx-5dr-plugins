@@ -1,0 +1,48 @@
+{
+  "name": "tx5dr-plugin-tx5dr-cqww-cw",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "build": "node -e \"console.log('No build step required: these plugins are plain ESM JavaScript.')\""
+  },
+  "tx5drPlugin": {
+    "pluginName": "tx5dr-cqww-cw",
+    "title": "CQ WW CW Contest Assistant",
+    "description": "Semi-automatic CQ WW CW contest assistant: DX spots, click-to-QSY, CW macros, dupe check, scored logging and Cabrillo / ADIF export.",
+    "minPluginApiVersion": "2.6.0",
+    "entry": "index.mjs",
+    "include": [
+      {
+        "to": "index.mjs",
+        "from": "index.mjs"
+      },
+      {
+        "to": "tx5dr-plugin.json",
+        "from": "tx5dr-plugin.json"
+      },
+      {
+        "to": "ui",
+        "from": "ui"
+      },
+      {
+        "to": "locales",
+        "from": "locales"
+      }
+    ],
+    "categories": [
+      "contest",
+      "cw"
+    ],
+    "keywords": [
+      "cqww",
+      "cw",
+      "contest",
+      "cabrillo",
+      "dxcluster",
+      "dxsummit",
+      "hamqth"
+    ]
+  }
+}

@@ -9,6 +9,7 @@
 | 插件 | 版本 | 最低插件 API | 作用 |
 | --- | --- | --- | --- |
 | [`tx5dr-qrz-web-upload`](./tx5dr-qrz-web-upload) | 2.0.0 | 2.6.0 | 用 QRZ **网页账号密码**登录把本地 QSO 上传到 QRZ Logbook；只上传（不下载、不去重核对），支持每日定时与每隔 N 小时定时；与内置的 API Key 版 `qrz-sync` 相互独立。 |
+| [`tx5dr-cqww-cw`](./tx5dr-cqww-cw) | 1.0.0 | 2.6.0 | CQ WW CW 半自动比赛助手：DX spots（HamQTH CSV、DX Summit、DX 集群 / RBN）、点击 QSY、CW 宏、判重、实时计分记日志，导出 Cabrillo / ADIF。 |
 | [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.0.0 | 2.5.0 | 用原生位操作 ioctl（TIOCMBIS/TIOCMBIC）驱动 CW 键控引脚，修 CP2105 ECI 接口的 `ENOTTY`。 |
 | [`tx5dr-cw-safe-keying`](./tx5dr-cw-safe-keying) | 1.0.0 | 2.5.0 | 离开 CW 模式时总是释放键控线并关闭 CW 串口，避免发射机被一直键控。 |
 | [`tx5dr-hamlib-ptt-guard`](./tx5dr-hamlib-ptt-guard) | 2.0.0 | 2.5.0 | 给每次 PTT 写入加硬超时，PTT-off 自动重试——CAT 卡住时 PTT 不会再挂死。 |
@@ -34,6 +35,7 @@ tx-5dr-plugins/
     qrz-web-client.js
     ui/
     README.md
+  tx5dr-cqww-cw/              # 比赛助手（index.mjs、ui/、locales/）
   tx5dr-alc-guard/
   tx5dr-cw-native-pin/
   tx5dr-cw-safe-keying/
@@ -49,7 +51,7 @@ tx-5dr-plugins/
 ## 这些插件是怎么工作的
 
 - 全部是 TX-5DR **插件 API v2 的运行时插件**：不写 systemd drop-in，不改 `/usr/share/tx5dr` 下的文件，本仓库也不带预编译的原生二进制。
-- 纯 ESM JavaScript，**没有构建步骤**：`package.json` 里的 `scripts.build` 是空操作，`tx5drPlugin.entry` 就是 `index.js`；TX-5DR 实际读取的是运行时清单 `tx5dr-plugin.json`（schema 版本 1）。
+- 纯 ESM JavaScript，**没有构建步骤**：`package.json` 里的 `scripts.build` 是空操作，`tx5drPlugin.entry` 一般是 `index.js`（`tx5dr-cqww-cw` 为 `index.mjs`）；TX-5DR 实际读取的是运行时清单 `tx5dr-plugin.json`（schema 版本 1）。
 - 所有钩子都在运行时装到宿主已加载的模块原型上，TX-5DR 升级后无需重新打补丁。
 - 对于宿主打包成 chunk、没有静态导出的符号，插件会在运行时定位（`resolveTx5drModule()` / `resolveBundleExport()`），和其他自写插件做法一致。
 
@@ -77,7 +79,8 @@ sudo systemctl restart tx5dr
 
 - 仓库里**不包含任何敏感信息**：没有账号、密码、API Key、个人呼号或内网地址。
 - `tx5dr-qrz-web-upload` 的 QRZ 用户名、密码和会话 Cookie 只保存在你自己宿主机的 TX-5DR 插件数据里（`<数据目录>/plugin-data/tx5dr-qrz-web-upload/global.json`，仅 TX-5DR 服务账号可读）。密码不会回显到设置页，只会发往 `qrz.com`；两步验证码不保存。由于登录接口需要明文密码，它在本地是按明文存放的，请自行限制宿主机访问权限。
-- 申请的权限：`tx5dr-qrz-web-upload` → `network`、`logbook:read`、`logbook:write`、`logbook:sync`；`tx5dr-swr-guard` → `network`（仅用于可选 Webhook）；其余插件不申请任何权限。
+- 申请的权限：`tx5dr-qrz-web-upload` → `network`、`logbook:read`、`logbook:write`、`logbook:sync`；`tx5dr-swr-guard` → `network`（仅用于可选 Webhook）；`tx5dr-cqww-cw` → `network`（拉取 DX spots、前缀库 / callbook 以及连接你配置的 Telnet DX 集群）；其余插件不申请任何权限。
+- `tx5dr-cqww-cw` 的比赛日志与缓存都只保存在本机 TX-5DR 插件数据里（`plugin-data/tx5dr-cqww-cw/`）；除了拉取 spot / 前缀数据和连接你配置的 DX 集群，不会向外发送任何内容。
 
 ## 许可证
 

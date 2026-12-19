@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="cqwwPanelTitle">CQ WW CW</title>
+  <link rel="stylesheet" href="contest.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="title" data-i18n="cqwwPanelTitle">CQ WW CW</span>
+      <span class="stats" id="stats">—</span>
+      <button class="danger" id="stop" data-i18n="cqwwStop">停止</button>
+      <span class="export-group">
+        <button class="ghost" id="exportAdif" data-i18n="cqwwExportAdif">ADIF</button>
+        <button class="ghost" id="export" data-i18n="cqwwExport">Cabrillo</button>
+      </span>
+    </header>
+
+    <div class="mode-switch">
+      <button id="modeRun" class="active" data-i18n="cqwwRun">RUN</button>
+      <button id="modeSp" data-i18n="cqwwSP">S&P</button>
+    </div>
+    <div class="macros" id="macros"></div>
+
+    <div class="entry">
+      <input id="call" autocomplete="off" spellcheck="false" data-i18n-placeholder="cqwwCall" placeholder="Call" />
+      <button id="sendHisCall" class="accent-btn" data-i18n="cqwwHisCall" title="sendHisCall">发对方</button>
+      <input id="zone" autocomplete="off" inputmode="numeric" data-i18n-placeholder="cqwwZone" placeholder="Zone" />
+      <button id="log" data-i18n="cqwwLog">Log</button>
+      <div class="hint-line" id="callHint" hidden></div>
+      <div class="call-bubble" id="callBubble" hidden></div>
+    </div>
+
+    <div class="preview" id="preview">
+      <code id="previewText">—</code>
+    </div>
+
+    <div class="section spots-section">
+      <div class="section-head">
+        <span data-i18n="cqwwSpots">Spots</span>
+        <button class="only-new" id="onlyNew" data-i18n="cqwwOnlyNew">新倍率</button>
+        <button class="only-new" id="onlyPoints" data-i18n="cqwwOnlyPoints">纯积分</button>
+        <span class="hint" id="spotStatus"></span>
+      </div>
+      <div class="band-tabs" id="bandTabs"></div>
+      <div id="spotList" class="list spots"></div>
+    </div>
+
+    <div class="section grow">
+      <div class="section-head"><span data-i18n="cqwwLogList">Logged</span></div>
+      <div id="logList" class="list small"></div>
+    </div>
+
+    <div class="suggest" id="callSuggest" hidden></div>
+    <div class="toast" id="toast" hidden></div>
+  </div>
+  <script src="contest.js"></script>
+</body>
+</html>
