@@ -6,8 +6,10 @@
  * 于是 CW 键控静默失效。TIOCMBIS/TIOCMBIC 是按位设置，同一设备上是好的。
  *
  * 本插件用本地编译的 @tx5dr/cw-keyer-pin addon 直接对 serialport 的 fd 做
- * 按位 ioctl，替换 setControlLines()。addon 不可用或 ioctl 抛错时，退回
- * port.set()，行为与上游一致，不会让键控彻底哑掉。
+ * 按位 ioctl，替换写控制线的核心方法。TX-5DR 1.1.0 里这个方法叫
+ * setControlLines(signal)；1.1.1 起改名为 writeControlLines(keyDown) 并改为
+ * 由 keyDown 推导两路电平，两种名字都支持。addon 不可用或 ioctl 抛错时，
+ * 退回上游原来的实现，行为与上游一致，不会让键控彻底哑掉。
  */
 
 
@@ -90,6 +92,7 @@ const MARK = Symbol.for(`${PLUGIN_NAME}.wrapped`);
 let log = null;
 let setPin = null;
 let original = null;
+let originalWrite = null;
 let loggedNativeUse = false;
 let fallbackWarned = false;
 
@@ -242,7 +245,7 @@ async function resolveBundledAddon() {
 export default {
     apiVersion: 2,
     name: PLUGIN_NAME,
-    version: '1.0.0',
+    version: '1.1.0',
     minPluginApiVersion: '2.5.0',
     type: 'utility',
     instanceScope: 'global',
@@ -315,8 +318,12 @@ export default {
         }
         const Hardware = module.CWKeyerHardware;
         const proto = Hardware?.prototype;
-        if (!proto?.setControlLines) {
-            log.error('CW native pin: CWKeyerHardware.setControlLines is missing, plugin inactive');
+        // TX-5DR 1.1.1 renamed setControlLines(signal) -> writeControlLines(keyDown).
+        // Prefer the new name; keep the legacy one so 1.1.0 installations still work.
+        const hasWrite = typeof proto?.writeControlLines === 'function';
+        const hasLegacy = typeof proto?.setControlLines === 'function';
+        if (!hasWrite && !hasLegacy) {
+            log.error('CW native pin: CWKeyerHardware.writeControlLines/setControlLines is missing, plugin inactive');
             return;
         }
         if (proto[MARK]) {
@@ -324,58 +331,97 @@ export default {
             return;
         }
 
-        original = proto.setControlLines;
-
-        proto.setControlLines = async function setControlLinesNative(signal) {
-            if (!this.port) {
-                return;
+        const driveNative = (port, signal) => {
+            if (!port) {
+                return false;
             }
-            const fd = fdOf(this.port);
-            if (fd >= 0) {
-                try {
-                    if (typeof signal.dtr === 'boolean') {
-                        nativeSetPin(fd, 'dtr', signal.dtr);
-                    }
-                    if (typeof signal.rts === 'boolean') {
-                        nativeSetPin(fd, 'rts', signal.rts);
-                    }
-                    if (!loggedNativeUse) {
-                        loggedNativeUse = true;
-                        log?.info?.('CW native pin: driving DTR/RTS via TIOCMBIS/TIOCMBIC', {
-                            fd,
-                            signal,
-                        });
-                    }
-                    return;
+            const fd = fdOf(port);
+            if (fd < 0) {
+                if (!fallbackWarned) {
+                    fallbackWarned = true;
+                    log?.warn?.('CW native pin: no fd on SerialPort instance, falling back to SerialPort.set()');
                 }
-                catch (error) {
-                    if (!fallbackWarned) {
-                        fallbackWarned = true;
-                        log?.warn?.('CW native pin: ioctl failed, falling back to SerialPort.set()', {
-                            fd,
-                            signal,
-                            error: errText(error),
-                        });
-                    }
+                return false;
+            }
+            try {
+                if (typeof signal.dtr === 'boolean') {
+                    nativeSetPin(fd, 'dtr', signal.dtr);
                 }
+                if (typeof signal.rts === 'boolean') {
+                    nativeSetPin(fd, 'rts', signal.rts);
+                }
+                if (!loggedNativeUse) {
+                    loggedNativeUse = true;
+                    log?.info?.('CW native pin: driving DTR/RTS via TIOCMBIS/TIOCMBIC', {
+                        fd,
+                        signal,
+                    });
+                }
+                return true;
             }
-            else if (!fallbackWarned) {
-                fallbackWarned = true;
-                log?.warn?.('CW native pin: no fd on SerialPort instance, falling back to SerialPort.set()');
+            catch (error) {
+                if (!fallbackWarned) {
+                    fallbackWarned = true;
+                    log?.warn?.('CW native pin: ioctl failed, falling back to SerialPort.set()', {
+                        fd,
+                        signal,
+                        error: errText(error),
+                    });
+                }
+                return false;
             }
-            await setViaSerialport(this.port, signal);
         };
 
+        if (hasWrite) {
+            originalWrite = proto.writeControlLines;
+            proto.writeControlLines = async function writeControlLinesNative(keyDown) {
+                if (!this.port) {
+                    return;
+                }
+                const idle = this.inactivePinState();
+                const active = this.activePinState();
+                const signal = {
+                    dtr: this.method === 'dtr' && keyDown ? active : idle,
+                    rts: this.method === 'rts' && keyDown ? active : idle,
+                };
+                if (driveNative(this.port, signal)) {
+                    return;
+                }
+                return originalWrite.call(this, keyDown);
+            };
+        }
+        else {
+            original = proto.setControlLines;
+            proto.setControlLines = async function setControlLinesNative(signal) {
+                if (!this.port) {
+                    return;
+                }
+                if (driveNative(this.port, signal)) {
+                    return;
+                }
+                await setViaSerialport(this.port, signal);
+            };
+        }
+
         Object.defineProperty(proto, MARK, { value: true, enumerable: false, configurable: true });
-        log.info('CW native pin installed', { plugin: PLUGIN_NAME, addon: ADDON_PATH });
+        log.info('CW native pin installed', {
+            plugin: PLUGIN_NAME,
+            addon: ADDON_PATH,
+            api: hasWrite ? 'writeControlLines' : 'setControlLines',
+        });
     },
 
     async onUnload() {
         try {
             const module = await resolveBundleExport('CWKeyerHardware');
             const proto = module.CWKeyerHardware?.prototype;
-            if (proto?.[MARK] && original) {
-                proto.setControlLines = original;
+            if (proto?.[MARK]) {
+                if (originalWrite) {
+                    proto.writeControlLines = originalWrite;
+                }
+                if (original) {
+                    proto.setControlLines = original;
+                }
                 delete proto[MARK];
             }
         }

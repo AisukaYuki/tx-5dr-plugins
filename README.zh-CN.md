@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | [`tx5dr-qrz-web-upload`](./tx5dr-qrz-web-upload) | 2.0.0 | 2.6.0 | 用 QRZ **网页账号密码**登录把本地 QSO 上传到 QRZ Logbook；只上传（不下载、不去重核对），支持每日定时与每隔 N 小时定时；与内置的 API Key 版 `qrz-sync` 相互独立。 |
 | [`tx5dr-cqww-cw`](./tx5dr-cqww-cw) | 1.0.0 | 2.6.0 | CQ WW CW 半自动比赛助手：DX spots（HamQTH CSV、DX Summit、DX 集群 / RBN）、点击 QSY、CW 宏、判重、实时计分记日志，导出 Cabrillo / ADIF。 |
-| [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.0.0 | 2.5.0 | 用原生位操作 ioctl（TIOCMBIS/TIOCMBIC）驱动 CW 键控引脚，修 CP2105 ECI 接口的 `ENOTTY`。 |
+| [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.1.0 | 2.5.0 | 用原生位操作 ioctl（TIOCMBIS/TIOCMBIC）驱动 CW 键控引脚，修 CP2105 ECI 接口的 `ENOTTY`。 |
 | [`tx5dr-cw-safe-keying`](./tx5dr-cw-safe-keying) | 1.0.0 | 2.5.0 | 离开 CW 模式时总是释放键控线并关闭 CW 串口，避免发射机被一直键控。 |
 | [`tx5dr-hamlib-ptt-guard`](./tx5dr-hamlib-ptt-guard) | 2.0.0 | 2.5.0 | 给每次 PTT 写入加硬超时，PTT-off 自动重试——CAT 卡住时 PTT 不会再挂死。 |
 | [`tx5dr-digital-mode-enforce`](./tx5dr-digital-mode-enforce) | 1.0.0 | 2.5.0 | 应用 FT8/FT4 预设后回读电台模式，若还停在非数据模式则重新写入 USB 数据模式。 |
