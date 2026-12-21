@@ -15,7 +15,7 @@ The native addon `@tx5dr/cw-keyer-pin` — originally written for the earlier lo
 - **Linux only.** On other platforms it logs `only supported on Linux, plugin inactive`.
 - Loads `@tx5dr/cw-keyer-pin` at runtime: first the host copy (`<tx5dr>/node_modules/@tx5dr/cw-keyer-pin/index.js`), then the copy bundled in this repository (`addon/cw-keyer-pin/`). A host copy that exists but fails to load (or has no `setPin`) also falls through to the bundled copy.
 - Replaces the class's control-line writer. TX-5DR **1.1.0** called it `CWKeyerHardware.prototype.setControlLines(signal)`; since **1.1.1** it is `writeControlLines(keyDown)` and the pin levels are derived from `keyDown` (`activePinState()` / `inactivePinState()`). The plugin detects which method exists (prefers `writeControlLines`) and patches that one:
-  - takes the file descriptor from `this.port` (tries the common property names used by different `serialport` versions);
+  - takes the file descriptor by walking the `.port` chain (TX-5DR 1.1.1 wraps the port in `NodeSerialControlLines { port: SerialPortStream { port: LinuxPortBinding { fd } } }`, i.e. `this.port.port.port.fd`; earlier versions expose `SerialPortStream { port: LinuxPortBinding { fd } }`, and some serialport versions put `fd` directly on the instance or its `binding`), up to 6 levels deep;
   - `writeControlLines(keyDown)`: derives the same `{ dtr, rts }` signal as upstream (`this.method` line is active when `keyDown`, the other line stays idle) and calls `setPin(fd, 'dtr', …)` / `setPin(fd, 'rts', …)`;
   - legacy `setControlLines(signal)`: calls `setPin` for the keys present in `signal`;
   - **falls back to the original method** if there is no fd, the addon is missing, or the ioctl throws — so keying never goes completely silent.
@@ -73,6 +73,7 @@ The build output under `build/` is git-ignored; if you want to keep a locally bu
 
 ## Version notes
 
+- **1.1.1** — follows TX-5DR 1.1.1's new serial wrapper: `openSerialControlLines()` now returns `NodeSerialControlLines`, whose `.port` is the `SerialPort`, so the fd sits three levels down (`this.port.port.port.fd`). 1.1.0 patched `writeControlLines` correctly but `fdOf()` only looked two levels deep, logged `CW native pin: no fd on SerialPort instance, falling back to SerialPort.set()` and the reset then failed with `ENOTTY`. `fdOf()` now walks the `.port` chain (max 6 levels).
 - **1.1.0** — supports TX-5DR 1.1.1's `writeControlLines(keyDown)` API (previously `1.0.0` only knew the 1.1.0 `setControlLines(signal)` name and went inactive on 1.1.1 with `setControlLines is missing`). Both APIs are handled at runtime.
 
 ## 中文说明
@@ -82,6 +83,7 @@ The build output under `build/` is git-ignored; if you want to keep a locally bu
 - 插件在运行时加载 `@tx5dr/cw-keyer-pin` 原生 addon，替换 `CWKeyerHardware.prototype` 上写控制线的方法：TX-5DR 1.1.0 里叫 `setControlLines(signal)`，1.1.1 起改名为 `writeControlLines(keyDown)`（由 `keyDown` 推导两路电平）。插件检测存在哪个方法（优先 `writeControlLines`）并替换：对串口 fd 的 `dtr` / `rts` 分别调用 `setPin(fd,'dtr'|'rts', level)`；新接口下的电平算法与上游一致（`method` 那条线在 `keyDown` 时取 `activePinState()`，另一条始终取 `inactivePinState()`）。
 - 找不到 fd、addon 不可用或 ioctl 抛错时，自动退回原来的方法/`SerialPort.set()`，不会让键控彻底哑掉。
 - 1.1.0 版插件增加了对 TX-5DR 1.1.1 `writeControlLines(keyDown)` 的支持（1.0.0 只认 1.1.0 的 `setControlLines`，在 1.1.1 上会报 `setControlLines is missing` 而保持 inactive）。
+- 1.1.1 版插件修正了 fd 的查找：TX-5DR 1.1.1 新增了串口包装 `NodeSerialControlLines`（`openSerialControlLines()` 的返回值，其 `.port` 才是 `SerialPortStream`，再下一层 `.port` 是带 `fd` 的 `LinuxPortBinding`，即 `this.port.port.port.fd`）。1.1.0 虽已正确替换 `writeControlLines`，但 `fdOf()` 只找两层，日志报 `no fd on SerialPort instance, falling back to SerialPort.set()`，reset 仍因 `TIOCMSET` 报 `ENOTTY`。现在 `fdOf()` 沿 `.port` 链最多 6 层查找。
 - **仅 Linux**。`@tx5dr/cw-keyer-pin` 不是 TX-5DR 官方源码的一部分（TX-5DR 源码仓库、npm 依赖里都没有它）；作者宿主机的 `node_modules` 里有它，只是之前本地补丁阶段自己编译装进去的（`npm ls` 显示 `extraneous`）。干净安装的 TX-5DR 没有它，所以本仓库随插件一起提供。addon 的查找顺序：先宿主 `node_modules/@tx5dr/cw-keyer-pin/index.js`（若存在），找不到或加载失败/没有 `setPin` 时用本仓库自带的 `addon/cw-keyer-pin/`（源码 + 预编译 Linux x64 二进制）。在 addon 的 `index.js` 里，二进制按 `build/Release` → `build/Debug` → `prebuilt/<platform>-<arch>/cw_keyer_pin.node` 依次尝试。
 - **自带 addon 说明**（`addon/cw-keyer-pin/`）：`binding.gyp`、`cw_keyer_pin.c`（N-API，`setPin` 走 `TIOCMBIS/TIOCMBIC`）、`index.js`（加载器：额外尝试 `prebuilt/`）、`index.d.ts`、`package.json`（`@tx5dr/cw-keyer-pin@1.0.0`，MIT，devDependency `node-gyp ^11.2.0`）、`package-lock.json`、`prebuilt/linux-x64/cw_keyer_pin.node`（16,368 字节，ELF 64 位 x86-64，N-API 不绑定 Node 大版本，SHA-256 `c9a1ab6ab08407cf6f437c88060ddb9cefeef91e000c704ebe468d7200057dbb`）。
 - **其他架构/平台**：在目标 Linux 机器上装好 Node.js 18+、Python 3、make、C 编译器（如 `sudo apt install build-essential python3`）后：`cd <插件目录>/addon/cw-keyer-pin && npm install`（或 `npx node-gyp rebuild`），产物为 `build/Release/cw_keyer_pin.node`（`build/` 已被 git 忽略）；可自行复制到 `prebuilt/<platform>-<arch>/`。源码与作者宿主机上旧补丁方案编译的 `@tx5dr/cw-keyer-pin@1.0.0` 一致（TX-5DR 并不自带），仅 `index.js` 增加了 `prebuilt/` 查找；许可证 MIT。

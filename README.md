@@ -10,7 +10,7 @@ A personal collection of [TX-5DR](https://tx5dr.com/) plugins, laid out in the s
 | --- | --- | --- | --- |
 | [`tx5dr-qrz-web-upload`](./tx5dr-qrz-web-upload) | 2.0.0 | 2.6.0 | Uploads local QSOs to QRZ Logbook with a QRZ **website** login (account + password). Upload only (no download, no reconciliation); daily and every-N-hours scheduling. Independent of the built-in API-key `qrz-sync`. |
 | [`tx5dr-cqww-cw`](./tx5dr-cqww-cw) | 1.0.0 | 2.6.0 | Semi-automatic CQ WW CW contest assistant: DX spots (HamQTH CSV, DX Summit, DX cluster / RBN), click-to-QSY, CW macros, dupe check, scored logging and Cabrillo / ADIF export. |
-| [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.1.0 | 2.5.0 | Bit-wise native ioctl (TIOCMBIS/TIOCMBIC) for the CW key line — fixes `ENOTTY` on CP2105 ECI. |
+| [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.1.1 | 2.5.0 | Bit-wise native ioctl (TIOCMBIS/TIOCMBIC) for the CW key line — fixes `ENOTTY` on CP2105 ECI. |
 | [`tx5dr-cw-safe-keying`](./tx5dr-cw-safe-keying) | 1.0.0 | 2.5.0 | Always release the CW key line and close the CW port when leaving CW mode. |
 | [`tx5dr-hamlib-ptt-guard`](./tx5dr-hamlib-ptt-guard) | 2.0.0 | 2.5.0 | Hard timeout for every PTT write and retry for PTT-off, so a stuck CAT call can no longer hold PTT down. |
 | [`tx5dr-digital-mode-enforce`](./tx5dr-digital-mode-enforce) | 1.0.0 | 2.5.0 | Reads the rig mode back after an FT8/FT4 preset and re-issues USB-data if the rig did not follow. |

@@ -100,19 +100,24 @@ function errText(error) {
     return error instanceof Error ? error.message : String(error);
 }
 
-/** 不同 serialport 版本把 fd 放在不同位置，全部试一遍。 */
+/**
+ * 不同 serialport / TX-5DR 版本把 fd 放在不同层级，沿着 .port 链逐层找：
+ * - TX-5DR 1.1.1: CWKeyerHardware.port = NodeSerialControlLines{ port: SerialPortStream{ port: LinuxPortBinding{ fd } } }
+ * - TX-5DR 1.1.0 及更早: CWKeyerHardware.port = SerialPortStream{ port: LinuxPortBinding{ fd } }
+ * - 某些 serialport 版本直接在实例或 binding 上暴露 fd。
+ */
 function fdOf(port) {
-    if (!port) {
-        return -1;
-    }
-    if (typeof port.fd === 'number' && port.fd >= 0) {
-        return port.fd;
-    }
-    if (typeof port.binding?.fd === 'number' && port.binding.fd >= 0) {
-        return port.binding.fd;
-    }
-    if (typeof port.port?.fd === 'number' && port.port.fd >= 0) {
-        return port.port.fd;
+    const seen = new Set();
+    let node = port;
+    for (let depth = 0; depth < 6 && node && typeof node === 'object' && !seen.has(node); depth += 1) {
+        seen.add(node);
+        if (typeof node.fd === 'number' && node.fd >= 0) {
+            return node.fd;
+        }
+        if (node.binding && typeof node.binding.fd === 'number' && node.binding.fd >= 0) {
+            return node.binding.fd;
+        }
+        node = node.port;
     }
     return -1;
 }
@@ -245,7 +250,7 @@ async function resolveBundledAddon() {
 export default {
     apiVersion: 2,
     name: PLUGIN_NAME,
-    version: '1.1.0',
+    version: '1.1.1',
     minPluginApiVersion: '2.5.0',
     type: 'utility',
     instanceScope: 'global',
