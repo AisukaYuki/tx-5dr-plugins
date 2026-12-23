@@ -1,0 +1,15 @@
+{
+  "pluginName": "OpenWebRX SDR Sync",
+  "pluginDescription": "Embeds OpenWebRX+ as a panel on the main page and follows TX-5DR frequency/mode (optional two-way tuning and automatic OWRX profile selection).",
+  "owrxTitle": "OpenWebRX SDR",
+  "syncEnabled": "Enable sync (TX-5DR → OWRX)",
+  "syncEnabledDescription": "When on, the TX-5DR frequency and mode are pushed to the OpenWebRX panel. When off, the panel is just a standalone receiver.",
+  "twoWaySync": "Two-way sync (OWRX tuning → TX-5DR)",
+  "twoWaySyncDescription": "Clicking the OWRX waterfall also sets TX-5DR to that frequency/mode. Ignored while TX-5DR is transmitting; analog modes are untested, use with care.",
+  "autoProfile": "Auto-select OWRX profile",
+  "autoProfileDescription": "When the TX-5DR frequency is outside the current OpenWebRX profile's coverage, ask OWRX to switch to a profile that covers it (hf_low / hf_mid / hf_high ...).",
+  "iframeUrl": "OWRX panel URL",
+  "iframeUrlDescription": "OpenWebRX URL embedded in the panel (default /openwebrx/ via a same-origin nginx proxy to OWRX on port 8073).",
+  "serverWsUrl": "OWRX WebSocket URL (optional)",
+  "serverWsUrlDescription": "WebSocket URL the plugin's server side uses to talk to OWRX. Leave empty to derive it from the panel URL (default ws://127.0.0.1:8073/ws/)."
+}

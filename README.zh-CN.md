@@ -11,6 +11,7 @@
 | [`tx5dr-qrz-web-upload`](./tx5dr-qrz-web-upload) | 2.0.0 | 2.6.0 | 用 QRZ **网页账号密码**登录把本地 QSO 上传到 QRZ Logbook；只上传（不下载、不去重核对），支持每日定时与每隔 N 小时定时；与内置的 API Key 版 `qrz-sync` 相互独立。 |
 | [`tx5dr-cqww-cw`](./tx5dr-cqww-cw) | 1.0.0 | 2.6.0 | CQ WW CW 半自动比赛助手：DX spots（HamQTH CSV、DX Summit、DX 集群 / RBN）、点击 QSY、CW 宏、判重、实时计分记日志，导出 Cabrillo / ADIF。 |
 | [`tx5dr-dx-spots`](./tx5dr-dx-spots) | 1.2.3 | 2.6.0 | 主页右侧的 DX Spots 面板（v1.2.3）：实时 HamQTH / DX Summit / Telnet DX 集群 / RBN spot；新 DXCC 看全记录；新波段 / 已通联以呼号按当前 spot 波段判断（新波段 + 未通联；新呼号 = 从未在任何波段通联过），按波段、模式、只看新目标过滤，自带国旗图片，点击 QSY；仅 160 m–6 m。 |
+| [`tx5dr-openwebrx-sync`](./tx5dr-openwebrx-sync) | 1.0.0 | 2.6.0 | 主页右侧的 OpenWebRX SDR 面板（`main-right`）：iframe 嵌入 OpenWebRX+，跟随 TX-5DR 的频率/模式调谐（hash），自动切到覆盖该频率的 OWRX profile，可选把 OWRX 的调谐回写 TX-5DR。 |
 | [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.1.1 | 2.5.0 | 用原生位操作 ioctl（TIOCMBIS/TIOCMBIC）驱动 CW 键控引脚，修 CP2105 ECI 接口的 `ENOTTY`。 |
 | [`tx5dr-cw-safe-keying`](./tx5dr-cw-safe-keying) | 1.0.0 | 2.5.0 | 离开 CW 模式时总是释放键控线并关闭 CW 串口，避免发射机被一直键控。 |
 | [`tx5dr-hamlib-ptt-guard`](./tx5dr-hamlib-ptt-guard) | 2.0.0 | 2.5.0 | 给每次 PTT 写入加硬超时，PTT-off 自动重试——CAT 卡住时 PTT 不会再挂死。 |
@@ -38,6 +39,7 @@ tx-5dr-plugins/
     README.md
   tx5dr-cqww-cw/              # 比赛助手（index.mjs、ui/、locales/）
   tx5dr-dx-spots/             # 主页 DX Spots 面板（index.mjs、ui/、locales/）
+  tx5dr-openwebrx-sync/       # 主页 OpenWebRX SDR 面板（index.mjs、ui/、locales/）
   tx5dr-alc-guard/
   tx5dr-cw-native-pin/        # 另含 addon/cw-keyer-pin/（@tx5dr/cw-keyer-pin 源码与 Linux x64 预编译版）
   tx5dr-cw-safe-keying/
@@ -81,7 +83,7 @@ sudo systemctl restart tx5dr
 
 - 仓库里**不包含任何敏感信息**：没有账号、密码、API Key、个人呼号或内网地址。
 - `tx5dr-qrz-web-upload` 的 QRZ 用户名、密码和会话 Cookie 只保存在你自己宿主机的 TX-5DR 插件数据里（`<数据目录>/plugin-data/tx5dr-qrz-web-upload/global.json`，仅 TX-5DR 服务账号可读）。密码不会回显到设置页，只会发往 `qrz.com`；两步验证码不保存。由于登录接口需要明文密码，它在本地是按明文存放的，请自行限制宿主机访问权限。
-- 申请的权限：`tx5dr-qrz-web-upload` → `network`、`logbook:read`、`logbook:write`、`logbook:sync`；`tx5dr-swr-guard` → `network`（仅用于可选 Webhook）；`tx5dr-cqww-cw` → `network`（拉取 DX spots、前缀库 / callbook 以及连接你配置的 Telnet DX 集群）；`tx5dr-dx-spots` → `network`（拉取 HamQTH / DX Summit spot、Telnet DX 集群 / RBN、cty.dat）、`logbook:read`（判断已通联 / DXCC 状态）；其余插件不申请任何权限。
+- 申请的权限：`tx5dr-qrz-web-upload` → `network`、`logbook:read`、`logbook:write`、`logbook:sync`；`tx5dr-swr-guard` → `network`（仅用于可选 Webhook）；`tx5dr-cqww-cw` → `network`（拉取 DX spots、前缀库 / callbook 以及连接你配置的 Telnet DX 集群）；`tx5dr-dx-spots` → `network`（拉取 HamQTH / DX Summit spot、Telnet DX 集群 / RBN、cty.dat）、`logbook:read`（判断已通联 / DXCC 状态）；`tx5dr-openwebrx-sync` → `network`（连接 OpenWebRX 的 WebSocket，同步 profile / 状态）；其余插件不申请任何权限。
 - `tx5dr-cqww-cw` 的比赛日志与缓存都只保存在本机 TX-5DR 插件数据里（`plugin-data/tx5dr-cqww-cw/`）；除了拉取 spot / 前缀数据和连接你配置的 DX 集群，不会向外发送任何内容。
 
 ## 许可证

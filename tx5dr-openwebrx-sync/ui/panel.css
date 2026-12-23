@@ -1,0 +1,82 @@
+/* OpenWebRX SDR panel — fills the main-right panel of TX-5DR. */
+html.fill-height, html.fill-height body { height: 100%; }
+html, body { margin: 0; padding: 0; }
+body {
+  height: 100%;
+  background: transparent;
+  color: inherit;
+  font: 13px/1.4 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  overflow: hidden;
+}
+.owrx {
+  height: 100%;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.owrx-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.owrx-title {
+  font-weight: 600;
+  font-size: 13px;
+  margin-right: 2px;
+}
+.owrx-chip {
+  display: inline-block;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  font-size: 11.5px;
+  line-height: 18px;
+  opacity: 0.9;
+  background: rgba(127, 127, 127, 0.08);
+}
+.owrx-chip.is-ok { border-color: rgba(34, 197, 94, 0.55); color: rgb(22, 163, 74); }
+.owrx-chip.is-warn { border-color: rgba(234, 179, 8, 0.6); color: rgb(202, 138, 4); }
+.owrx-chip.is-bad { border-color: rgba(239, 68, 68, 0.6); color: rgb(220, 38, 38); }
+.owrx-grow { flex: 1 1 auto; }
+.owrx-btn {
+  flex: none;
+  padding: 1px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 19px;
+  cursor: pointer;
+}
+.owrx-btn:hover { background: rgba(127, 127, 127, 0.12); }
+.owrx-frame-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  border-top: 1px solid rgba(127, 127, 127, 0.25);
+}
+.owrx-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #000;
+}
+.owrx-msg {
+  flex: none;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  color: rgb(220, 38, 38);
+  word-break: break-all;
+}

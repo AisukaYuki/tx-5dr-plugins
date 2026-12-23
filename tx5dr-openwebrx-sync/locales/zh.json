@@ -1,0 +1,15 @@
+{
+  "pluginName": "OpenWebRX SDR 同步",
+  "pluginDescription": "在主页面右侧嵌入 OpenWebRX+，并让 OWRX 跟随 TX-5DR 的频率与模式（可选双向调谐与自动 profile 切换）。",
+  "owrxTitle": "OpenWebRX SDR",
+  "syncEnabled": "启用同步（TX-5DR → OWRX）",
+  "syncEnabledDescription": "打开后：把 TX-5DR 的频率和模式同步给 OWRX 面板；关闭后 OWRX 只是独立的面板。",
+  "twoWaySync": "双向同步（OWRX 调谐 → TX-5DR）",
+  "twoWaySyncDescription": "在 OWRX 里点击瀑布图调谐时，同时把 TX-5DR 设到该频率/模式。TX-5DR 发射中会被忽略；模拟模式未验证，请谨慎。",
+  "autoProfile": "自动切换 OWRX profile",
+  "autoProfileDescription": "当 TX-5DR 频率超出 OWRX 当前 profile 的覆盖范围时，自动让 OWRX 切到覆盖该频率的 profile（如 hf_low / hf_mid / hf_high …）。",
+  "iframeUrl": "OWRX 面板地址",
+  "iframeUrlDescription": "嵌在面板里的 OpenWebRX 地址（默认 /openwebrx/，由同源 nginx 反代到 OWRX 的 8073 端口）。",
+  "serverWsUrl": "OWRX WebSocket 地址（可选）",
+  "serverWsUrlDescription": "插件服务端连接 OWRX 用的 WebSocket 地址；留空则由面板地址自动推导（默认 ws://127.0.0.1:8073/ws/）。"
+}
