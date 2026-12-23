@@ -1,6 +1,6 @@
 {
     "pluginName": "DX Spots",
-    "pluginDescription": "DX spots panel on the main page: HamQTH + DX Summit spots filtered by band, mode and worked / unworked status; click a spot to QSY.",
+    "pluginDescription": "DX spots panel on the main page: HamQTH + DX Summit + Telnet DX cluster + RBN spots filtered by band, mode and worked / unworked status; click a spot to QSY.",
     "dxSpotsTitle": "DX Spots",
     "refreshSeconds": "Refresh interval (s)",
     "refreshSecondsDescription": "How often to pull spots from HamQTH and DX Summit. Default 60 s.",
@@ -15,5 +15,23 @@
     "dxsummitEnabled": "Enable DX Summit",
     "dxsummitEnabledDescription": "Use the DX Summit JSON snapshot as a second source.",
     "dxsummitUrl": "DX Summit URL",
-    "dxsummitUrlDescription": "Default: https://www.dxsummit.fi/api/v1/spots?limit=1000"
+    "dxsummitUrlDescription": "Default: https://www.dxsummit.fi/api/v1/spots?limit=1000",
+    "clusterEnabled": "Enable Telnet DX cluster",
+    "clusterEnabledDescription": "Log in to a Telnet DX cluster for real-time human spots; same settings as the CQ WW CW plugin.",
+    "clusterHost": "DX cluster host",
+    "clusterHostDescription": "Default dxc.w1nr.net (DXSpider; supports SET/SKIMMER for RBN spots).",
+    "clusterPort": "DX cluster port",
+    "clusterPortDescription": "Default 23; some nodes use 7373 or 7300.",
+    "clusterSkimmer": "Send SET/SKIMMER after login",
+    "clusterSkimmerDescription": "Ask the cluster to also push CW skimmer (RBN) spots. Default on.",
+    "clusterLogin": "Cluster login call",
+    "clusterLoginDescription": "Empty: use this host's operator callsign with a random -SSID (e.g. BG5FRH-27), different for every connection.",
+    "rbnEnabled": "Enable RBN (direct)",
+    "rbnEnabledDescription": "Connect directly to the Reverse Beacon Network Telnet stream of raw CW spots as its own source.",
+    "rbnHost": "RBN host",
+    "rbnHostDescription": "Default telnet.reversebeacon.net.",
+    "rbnPort": "RBN port",
+    "rbnPortDescription": "Default 7000; 7001 also works.",
+    "rbnLogin": "RBN login call",
+    "rbnLoginDescription": "Empty: use this host's operator callsign."
 }

@@ -1,6 +1,6 @@
 {
   "name": "tx5dr-plugin-tx5dr-dx-spots",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "main": "index.mjs",
@@ -10,7 +10,7 @@
   "tx5drPlugin": {
     "pluginName": "tx5dr-dx-spots",
     "title": "DX Spots Panel",
-    "description": "DX Spots panel on the main page: live HamQTH / DX Summit spots with DXCC / new-band flags, band / mode / worked filters, chips, tabs, bundled flag images and click-to-QSY (v1.1.1 screenshot-style UI, 160 m-6 m).",
+    "description": "DX Spots panel on the main page: live HamQTH / DX Summit / Telnet DX cluster / RBN spots with DXCC / new-band flags, band / mode / worked filters, chips, tabs, bundled flag images and click-to-QSY (v1.2.0 screenshot-style UI, 160 m-6 m).",
     "minPluginApiVersion": "2.6.0",
     "entry": "index.mjs",
     "include": [
@@ -41,6 +41,8 @@
       "dxspots",
       "dxcluster",
       "dxsummit",
+      "rbn",
+      "telnet",
       "hamqth",
       "qsy",
       "worked",

@@ -11,13 +11,14 @@
  * 只读日志簿，不写任何 QSO；不接管发射。
  */
 
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,
@@ -27,6 +28,17 @@ const DEFAULT_SETTINGS = {
     spotUrl: 'https://www.hamqth.com/dxc_csv.php?limit=400',
     dxsummitEnabled: true,
     dxsummitUrl: 'https://www.dxsummit.fi/api/v1/spots?limit=1000',
+    clusterEnabled: true,
+    // DXSpider 节点，支持 SET/SKIMMER（RBN）。与 CQ WW CW 插件同一默认。
+    clusterHost: 'dxc.w1nr.net',
+    clusterPort: 23,
+    clusterSkimmer: true,
+    clusterLogin: '',
+    rbnEnabled: true,
+    // 直连 Reverse Beacon Network 的原始 CW skimmer 报点流。
+    rbnHost: 'telnet.reversebeacon.net',
+    rbnPort: 7000,
+    rbnLogin: '',
 };
 
 /**
@@ -247,6 +259,8 @@ function inferMode(comment, khz, band) {
 let log = null;
 let ctxRef = null;
 let engine = null;
+let telnetStartTimer = null;
+let operatorCallCache = '';
 let settings = { ...DEFAULT_SETTINGS };
 
 /** 合并后的 spot 池：key = `${call}|${band}`。 */
@@ -290,6 +304,15 @@ function readSettings(config) {
         spotUrl: text('spotUrl', DEFAULT_SETTINGS.spotUrl),
         dxsummitEnabled: config?.dxsummitEnabled !== false,
         dxsummitUrl: text('dxsummitUrl', DEFAULT_SETTINGS.dxsummitUrl),
+        clusterEnabled: config?.clusterEnabled !== false,
+        clusterHost: text('clusterHost', DEFAULT_SETTINGS.clusterHost),
+        clusterPort: Math.round(number('clusterPort', DEFAULT_SETTINGS.clusterPort, 1, 65535)),
+        clusterSkimmer: config?.clusterSkimmer !== false,
+        clusterLogin: text('clusterLogin', ''),
+        rbnEnabled: config?.rbnEnabled !== false,
+        rbnHost: text('rbnHost', DEFAULT_SETTINGS.rbnHost),
+        rbnPort: Math.round(number('rbnPort', DEFAULT_SETTINGS.rbnPort, 1, 65535)),
+        rbnLogin: text('rbnLogin', ''),
     };
 }
 
@@ -789,6 +812,306 @@ async function refreshSpots() {
     return refreshInFlight;
 }
 
+// ───────────────────────── Telnet：DX Cluster 与 RBN ─────────────────────────
+
+/** DX de SPOTTER:  14025.0  CALL   comment   1234Z（spotter 可能带 skimmer 的 -# 尾巴） */
+const CLUSTER_SPOT_RE = /^DX de\s+([A-Z0-9/#\-]+):\s+([\d.]+)\s+([A-Z0-9/]+)\s*(.*?)\s+(\d{4})Z\s*$/i;
+
+function operatorCall() {
+    try {
+        const ops = ctxRef?.operator?.getOtherOperators?.() ?? [];
+        for (const op of ops) {
+            const cs = normalizeCall(op?.callsign);
+            if (cs) {
+                operatorCallCache = cs;
+                return cs;
+            }
+        }
+    }
+    catch {
+        // 在 onLoad / 定时钩子之外（socket 回调、setTimeout）ctx 已失效，用上次在有效调用里读到的呼号。
+    }
+    return operatorCallCache;
+}
+
+/**
+ * 一路 Telnet spot 源（DX Cluster 或 RBN）。两路共用同一套实现：
+ *   - 连上后等 banner 再发登录呼号，遇到 "login:" / "Please enter your call:" 也补发；
+ *   - 看到 "Hello" 视为登录成功；cluster 再发 SET/DX，可选 SET/SKIMMER 收 RBN；
+ *   - 解析 "DX de SPOTTER: 14025.0 CALL comment 1234Z"，并入同一个 spot 池；
+ *   - 断开后 30 秒自动重连，90 秒无数据发换行保活。
+ */
+function createTelnetFeed(id) {
+    const isCluster = id === 'cluster';
+    const state = {
+        socket: null,
+        connected: false,
+        loggedIn: false,
+        buffer: '',
+        reconnectTimer: null,
+        stopping: false,
+        count: 0,
+        lastError: '',
+    };
+    const config = () => (isCluster
+        ? { enabled: settings.clusterEnabled, host: settings.clusterHost, port: settings.clusterPort, skimmer: settings.clusterSkimmer }
+        : { enabled: settings.rbnEnabled, host: settings.rbnHost, port: settings.rbnPort, skimmer: false });
+
+    function loginName() {
+        const custom = isCluster ? settings.clusterLogin : settings.rbnLogin;
+        if (custom) {
+            return custom;
+        }
+        const base = operatorCall();
+        if (!base) {
+            // 宿主的操作员还没加载出来：先不发呼号，稍后重试。
+            return '';
+        }
+        if (isCluster) {
+            // 每次随机一个 SSID：DXSpider 会保留旧会话，固定 SSID 重连会被拒绝。
+            return `${base}-${10 + Math.floor(Math.random() * 80)}`;
+        }
+        return base;
+    }
+
+    function handleLine(line) {
+        const m = CLUSTER_SPOT_RE.exec(line.trim());
+        if (!m) {
+            return;
+        }
+        const khz = Number.parseFloat(m[2]);
+        const call = normalizeCall(m[3]);
+        if (!Number.isFinite(khz) || khz <= 0 || !call) {
+            return;
+        }
+        const band = bandFromKhz(khz);
+        if (!band) {
+            return;
+        }
+        const comment = (m[4] || '').trim().slice(0, 60);
+        const hhmm = m[5];
+        const now = new Date();
+        let time = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(hhmm.slice(0, 2)), Number(hhmm.slice(2)));
+        if (time > now.getTime() + 5 * 60 * 1000) {
+            time -= 24 * 60 * 60 * 1000;
+        }
+        state.count += 1;
+        const mode = inferMode(comment, khz, band);
+        if (state.count === 1) {
+            log?.info?.(`DX Spots: ${id} first spot`, { call, khz, band, mode, spotter: m[1] });
+        }
+        upsertSpots([{
+            call,
+            khz: Math.round(khz * 100) / 100,
+            band,
+            comment,
+            spotter: normalizeCall(m[1]),
+            time,
+            source: id,
+            mode,
+        }]);
+    }
+
+    function scheduleReconnect() {
+        const c = config();
+        if (state.stopping || !c.enabled || state.reconnectTimer) {
+            return;
+        }
+        state.reconnectTimer = setTimeout(() => {
+            state.reconnectTimer = null;
+            connect();
+        }, 30000);
+    }
+
+    function disconnect() {
+        state.stopping = true;
+        if (state.reconnectTimer) {
+            clearTimeout(state.reconnectTimer);
+            state.reconnectTimer = null;
+        }
+        if (state.socket) {
+            try {
+                state.socket.destroy();
+            }
+            catch {
+                // ignore
+            }
+            state.socket = null;
+        }
+        state.connected = false;
+        state.loggedIn = false;
+        state.buffer = '';
+    }
+
+    function connect() {
+        const c = config();
+        if (!c.enabled) {
+            return;
+        }
+        disconnect();
+        state.stopping = false;
+        state.buffer = '';
+        state.lastError = '';
+        let socket;
+        try {
+            socket = net.createConnection({ host: c.host, port: c.port });
+        }
+        catch (error) {
+            state.lastError = errText(error);
+            scheduleReconnect();
+            return;
+        }
+        state.socket = socket;
+        socket.setEncoding('utf8');
+        socket.setTimeout(90000);
+
+        socket.on('connect', () => {
+            state.connected = true;
+            state.loggedIn = false;
+            log?.info?.(`DX Spots: ${id} connected`, { host: c.host, port: c.port });
+            // 等 banner 出来再发呼号：连上瞬间写会被服务端丢掉。
+            const sendLogin = () => {
+                if (state.socket === socket && !state.loggedIn) {
+                    const name = loginName();
+                    if (name) {
+                        socket.write(`${name}\r\n`);
+                    }
+                }
+            };
+            setTimeout(sendLogin, 700);
+            setTimeout(sendLogin, 4000);
+            setTimeout(sendLogin, 10000);
+            setTimeout(sendLogin, 20000);
+        });
+
+        socket.on('data', (chunk) => {
+            state.buffer += chunk;
+            const lines = state.buffer.split(/\r?\n/);
+            state.buffer = lines.pop() ?? '';
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) {
+                    continue;
+                }
+                if (/^(login:|please enter your call:|call:)/i.test(trimmed) && !state.loggedIn) {
+                    const name = loginName();
+                    if (name) {
+                        socket.write(`${name}\r\n`);
+                    }
+                }
+                if (/hello\b/i.test(trimmed) && !state.loggedIn) {
+                    state.loggedIn = true;
+                    log?.info?.(`DX Spots: ${id} logged in`, { login: loginName() });
+                    if (isCluster) {
+                        setTimeout(() => {
+                            if (state.socket === socket) {
+                                socket.write('SET/DX\r\n');
+                            }
+                        }, 600);
+                        if (c.skimmer) {
+                            setTimeout(() => {
+                                if (state.socket === socket) {
+                                    socket.write('SET/SKIMMER\r\n');
+                                }
+                            }, 1400);
+                        }
+                    }
+                }
+                if (/login refused/i.test(trimmed)) {
+                    state.lastError = 'login refused';
+                    log?.warn?.(`DX Spots: ${id} login refused`, { line: trimmed.slice(0, 160) });
+                }
+                handleLine(trimmed);
+            }
+            if (state.buffer.length > 8192) {
+                state.buffer = '';
+            }
+        });
+
+        socket.on('timeout', () => {
+            try {
+                socket.write('\r\n');
+            }
+            catch {
+                // ignore
+            }
+        });
+
+        socket.on('error', (error) => {
+            state.lastError = errText(error);
+            log?.warn?.(`DX Spots: ${id} error`, { error: state.lastError });
+        });
+
+        socket.on('close', () => {
+            state.connected = false;
+            state.loggedIn = false;
+            if (state.socket === socket) {
+                state.socket = null;
+            }
+            if (!state.stopping) {
+                if (!state.lastError) {
+                    state.lastError = 'disconnected';
+                }
+                scheduleReconnect();
+            }
+        });
+    }
+
+    return { connect, disconnect, state };
+}
+
+const telnetFeeds = {
+    cluster: createTelnetFeed('cluster'),
+    rbn: createTelnetFeed('rbn'),
+};
+
+function startTelnetFeeds() {
+    try {
+        log?.info?.('DX Spots: telnet feeds starting', {
+            operator: operatorCall() || '(none)',
+            cluster: settings.clusterEnabled,
+            rbn: settings.rbnEnabled,
+        });
+        if (settings.clusterEnabled) {
+            telnetFeeds.cluster.connect();
+        }
+        if (settings.rbnEnabled) {
+            telnetFeeds.rbn.connect();
+        }
+    }
+    catch (error) {
+        log?.warn?.('DX Spots: telnet start failed', { error: errText(error) });
+    }
+}
+
+/**
+ * 等宿主把操作员（呼号）加载出来再连 Telnet；最多等 2 分钟，之后仍用 N0CALL 兜底连上。
+ * 轮询而不是固定延时：引擎启动耗时和配置有关。
+ */
+function scheduleTelnetStart() {
+    if (telnetStartTimer) {
+        clearInterval(telnetStartTimer);
+    }
+    let tries = 0;
+    const tryStart = () => {
+        tries += 1;
+        if (operatorCall() || tries >= 24) {
+            if (telnetStartTimer) {
+                clearInterval(telnetStartTimer);
+                telnetStartTimer = null;
+            }
+            startTelnetFeeds();
+        }
+    };
+    telnetStartTimer = setInterval(tryStart, 5000);
+    tryStart();
+}
+
+function stopTelnetFeeds() {
+    telnetFeeds.cluster.disconnect();
+    telnetFeeds.rbn.disconnect();
+}
+
 // ───────────────────────── 已通联判断 ─────────────────────────
 
 async function loadWorked(force = false) {
@@ -893,9 +1216,9 @@ async function buildState() {
     }).sort((a, b) => (b.time || 0) - (a.time || 0));
     const bandSet = new Set(spots.map((s) => s.band));
     const modeSet = new Set(spots.map((s) => s.mode || 'OTHER'));
-    const sourceCounts = { hamqth: 0, dxsummit: 0 };
+    const sourceCounts = { hamqth: 0, dxsummit: 0, cluster: 0, rbn: 0 };
     for (const s of spots) {
-        if (s.source === 'hamqth' || s.source === 'dxsummit') {
+        if (Object.prototype.hasOwnProperty.call(sourceCounts, s.source)) {
             sourceCounts[s.source] += 1;
         }
     }
@@ -906,6 +1229,8 @@ async function buildState() {
             spotTtlMinutes: settings.spotTtlMinutes,
             hamqthEnabled: settings.hamqthEnabled,
             dxsummitEnabled: settings.dxsummitEnabled,
+            clusterEnabled: settings.clusterEnabled,
+            rbnEnabled: settings.rbnEnabled,
         },
         spots,
         bands: BAND_ORDER.filter((b) => bandSet.has(b)),
@@ -925,6 +1250,8 @@ async function buildState() {
         sources: [
             { id: 'hamqth', name: 'HamQTH', enabled: settings.hamqthEnabled, ok: sourceStatus.hamqth.ok, error: sourceStatus.hamqth.error },
             { id: 'dxsummit', name: 'DX Summit', enabled: settings.dxsummitEnabled, ok: sourceStatus.dxsummit.ok, error: sourceStatus.dxsummit.error },
+            { id: 'cluster', name: 'DX Cluster', enabled: settings.clusterEnabled, ok: telnetFeeds.cluster.state.connected, error: telnetFeeds.cluster.state.lastError },
+            { id: 'rbn', name: 'RBN', enabled: settings.rbnEnabled, ok: telnetFeeds.rbn.state.connected, error: telnetFeeds.rbn.state.lastError },
         ],
         sourceCounts,
         ctyReady: !!(ctyTable && ctyTable.length),
@@ -957,7 +1284,7 @@ export default {
     minPluginApiVersion: '2.6.0',
     type: 'utility',
     instanceScope: 'global',
-    description: 'DX Spots panel on the main page: live HamQTH / DX Summit spots with band, mode and worked / unworked filters and click-to-QSY.',
+    description: 'DX Spots panel on the main page: live HamQTH / DX Summit / Telnet DX cluster / RBN spots with band, mode and worked / unworked filters and click-to-QSY.',
     permissions: ['network', 'logbook:read'],
     panels: [],
     settings: {
@@ -1016,6 +1343,73 @@ export default {
             description: 'dxsummitUrlDescription',
             scope: 'global',
         },
+        clusterEnabled: {
+            type: 'boolean',
+            default: DEFAULT_SETTINGS.clusterEnabled,
+            label: 'clusterEnabled',
+            description: 'clusterEnabledDescription',
+            scope: 'global',
+        },
+        clusterHost: {
+            type: 'string',
+            default: DEFAULT_SETTINGS.clusterHost,
+            label: 'clusterHost',
+            description: 'clusterHostDescription',
+            scope: 'global',
+        },
+        clusterPort: {
+            type: 'number',
+            default: DEFAULT_SETTINGS.clusterPort,
+            label: 'clusterPort',
+            description: 'clusterPortDescription',
+            min: 1,
+            max: 65535,
+            scope: 'global',
+        },
+        clusterSkimmer: {
+            type: 'boolean',
+            default: DEFAULT_SETTINGS.clusterSkimmer,
+            label: 'clusterSkimmer',
+            description: 'clusterSkimmerDescription',
+            scope: 'global',
+        },
+        clusterLogin: {
+            type: 'string',
+            default: DEFAULT_SETTINGS.clusterLogin,
+            label: 'clusterLogin',
+            description: 'clusterLoginDescription',
+            scope: 'global',
+        },
+        rbnEnabled: {
+            type: 'boolean',
+            default: DEFAULT_SETTINGS.rbnEnabled,
+            label: 'rbnEnabled',
+            description: 'rbnEnabledDescription',
+            scope: 'global',
+        },
+        rbnHost: {
+            type: 'string',
+            default: DEFAULT_SETTINGS.rbnHost,
+            label: 'rbnHost',
+            description: 'rbnHostDescription',
+            scope: 'global',
+        },
+        rbnPort: {
+            type: 'number',
+            default: DEFAULT_SETTINGS.rbnPort,
+            label: 'rbnPort',
+            description: 'rbnPortDescription',
+            min: 1,
+            max: 65535,
+            scope: 'global',
+        },
+        rbnLogin: {
+            type: 'string',
+            default: DEFAULT_SETTINGS.rbnLogin,
+            label: 'rbnLogin',
+            description: 'rbnLoginDescription',
+            scope: 'global',
+        },
     },
     ui: {
         dir: 'ui',
@@ -1051,6 +1445,7 @@ export default {
             ctx.ui.setPanelContributions(PANEL_GROUP, panelDescriptor());
             ctx.ui.registerPageHandler({
                 async onMessage(_pageId, action, payload) {
+                    operatorCall(); // ctx 有效：刷新缓存的操作员呼号（供 Telnet 登录用）
                     switch (action) {
                         case 'getState':
                             return buildState();
@@ -1074,12 +1469,15 @@ export default {
 
         ctx.timers.set('spots', Math.max(15, settings.refreshSeconds) * 1000);
         void refreshSpots();
+        // 等宿主把操作员（呼号）加载好再连 Telnet，否则登录呼号只能拿到 N0CALL。
+        scheduleTelnetStart();
         log.info('DX Spots panel installed', { version: VERSION, ...settings });
     },
 
     hooks: {
         onTimer(timerId) {
             if (timerId === 'spots') {
+                operatorCall(); // 定时钩子里 ctx 有效：刷新缓存的操作员呼号（供 Telnet 登录用）
                 void refreshSpots();
             }
         },
@@ -1088,6 +1486,12 @@ export default {
             ctx.timers.set('spots', Math.max(15, settings.refreshSeconds) * 1000);
             pruneSpots();
             void refreshSpots();
+            if (telnetStartTimer) {
+                clearInterval(telnetStartTimer);
+                telnetStartTimer = null;
+            }
+            stopTelnetFeeds();
+            startTelnetFeeds();
             log?.info?.('DX Spots config updated', { ...settings });
         },
     },
@@ -1099,6 +1503,11 @@ export default {
         catch {
             // ignore
         }
+        if (telnetStartTimer) {
+            clearInterval(telnetStartTimer);
+            telnetStartTimer = null;
+        }
+        stopTelnetFeeds();
         engine = null;
         spotMap.clear();
         log?.info?.('DX Spots panel unloaded');
@@ -1130,7 +1539,7 @@ const LOCALES = {
         srcOk: '正常',
         srcFail: '失败',
         srcOff: '关闭',
-        footLine: 'HamQTH {h} 条 · DX Summit {d} 条 · 更新 {time} UTC',
+        footLine: 'HamQTH {h} 条 · DX Summit {d} 条 · DX Cluster {c} 条 · RBN {r} 条 · 更新 {time} UTC',
         search: '搜索呼号 / 国家 / 备注',
         empty: '暂无 spot',
         count: '显示 {shown} / 共 {total} 条',
@@ -1162,7 +1571,7 @@ const LOCALES = {
         srcOk: 'OK',
         srcFail: 'failed',
         srcOff: 'off',
-        footLine: 'HamQTH {h} · DX Summit {d} · updated {time} UTC',
+        footLine: 'HamQTH {h} · DX Summit {d} · DX Cluster {c} · RBN {r} · updated {time} UTC',
         search: 'Search call / country / comment',
         empty: 'No spots',
         count: 'Showing {shown} / {total} spots',

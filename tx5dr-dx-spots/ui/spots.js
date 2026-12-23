@@ -259,6 +259,8 @@
         el.foot.textContent = tr('footLine', {
             h: counts.hamqth || 0,
             d: counts.dxsummit || 0,
+            c: counts.cluster || 0,
+            r: counts.rbn || 0,
             time: fmtTime(st.lastRefreshAt),
         });
 
