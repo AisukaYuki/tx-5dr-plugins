@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,
@@ -1555,6 +1555,8 @@ const LOCALES = {
         qsyFail: '转频失败：{msg}',
         qsyOk: '已转到 {khz} kHz',
         qsyTip: '点击转到该频率',
+        qrzLookup: '在 QRZ.com 查看 {call}',
+        hamqthLookup: '在 HamQTH 查看 {call}',
     },
     en: {
         dxSpotsTitle: 'DX Spots',
@@ -1588,6 +1590,8 @@ const LOCALES = {
         qsyFail: 'QSY failed: {msg}',
         qsyOk: 'QSY to {khz} kHz',
         qsyTip: 'Click to QSY',
+        qrzLookup: 'Look up {call} on QRZ.com',
+        hamqthLookup: 'Look up {call} on HamQTH',
     },
 };
 

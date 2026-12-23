@@ -355,15 +355,42 @@
         return list;
     }
 
+    function makeCallLink(label, href, title) {
+        var a = document.createElement('a');
+        a.className = 'call-link';
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = label;
+        a.title = title;
+        // 点链接只打开查询页，不触发整行的 QSY；键盘回车同理。
+        a.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+        });
+        a.addEventListener('keydown', function (ev) {
+            ev.stopPropagation();
+        });
+        return a;
+    }
+
     function buildRow(s) {
-        var row = document.createElement('button');
-        row.type = 'button';
+        // 整行可点做 QSY；行内还有 <a> 链接，所以用 div[role=button] 而不是 <button>（button 里不能嵌链接）。
+        var row = document.createElement('div');
         row.className = 'spot';
+        row.setAttribute('role', 'button');
+        row.tabIndex = 0;
         row.title = tr('qsyTip');
 
         var line1 = document.createElement('div');
         line1.className = 'line1';
-        line1.appendChild(makeSpan('call', s.call || ''));
+        var callText = String(s.call || '');
+        line1.appendChild(makeSpan('call', callText));
+        if (callText) {
+            var qrz = makeCallLink('QRZ', 'https://www.qrz.com/db/' + encodeURIComponent(callText), tr('qrzLookup', { call: callText }));
+            var hamqth = makeCallLink('HamQTH', 'https://www.hamqth.com/' + encodeURIComponent(callText), tr('hamqthLookup', { call: callText }));
+            line1.appendChild(qrz);
+            line1.appendChild(hamqth);
+        }
         line1.appendChild(makeSpan('freq', fmtKhz(s.khz)));
         line1.appendChild(makeSpan('bm', (String(s.band || '').toLowerCase() + ' ' + (s.mode || 'OTHER')).trim()));
         var badges = badgesOf(s);
@@ -396,6 +423,12 @@
 
         row.addEventListener('click', function () {
             onQsy(s);
+        });
+        row.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                onQsy(s);
+            }
         });
         return row;
     }
