@@ -1,0 +1,12 @@
+{
+    "pluginName": "WWA",
+    "pluginDescription": "主页 WWA（World Wide Award）面板：hamaward.cloud 的 OnAir 特设台与 DX 集群 spot，按波段/模式检查今日是否已通联，并显示官网成绩。",
+    "callsignLabel": "用于官网成绩的呼号",
+    "callsignDescription": "查询你在 hamaward.cloud 的正式成绩（tab 4）所用呼号。留空则使用 TX-5DR 的第一个操作员呼号。",
+    "awardCodeLabel": "活动编号",
+    "awardCodeDescription": "hamaward.cloud 网址里 /aw 后面的数字（WWA 2027 = 471，WWA 2026 = 405）。默认 471。",
+    "refreshSecondsLabel": "刷新间隔（秒）",
+    "refreshSecondsDescription": "多久重新读取一次 hamaward.cloud 的 OnAir 列表与 DX spot。默认 90 秒。",
+    "scoreRefreshMinutesLabel": "成绩刷新间隔（分钟）",
+    "scoreRefreshMinutesDescription": "多久重新读取一次官网成绩页。默认 15 分钟。手动刷新会立刻重读全部。"
+}

@@ -1,0 +1,12 @@
+{
+    "pluginName": "WWA",
+    "pluginDescription": "World Wide Award panel on the main page: OnAir stations and DX cluster spots from hamaward.cloud, local worked-today check by band/mode, and my official WWA score.",
+    "callsignLabel": "My callsign for the official score",
+    "callsignDescription": "Callsign used to fetch your official hamaward.cloud score (tab 4). Empty: use the first TX-5DR operator callsign.",
+    "awardCodeLabel": "Award code",
+    "awardCodeDescription": "The number after /aw in hamaward.cloud URLs (WWA 2027 = 471, WWA 2026 = 405). Default 471.",
+    "refreshSecondsLabel": "Refresh interval (s)",
+    "refreshSecondsDescription": "How often to re-read the OnAir list and DX spots from hamaward.cloud. Default 90 s.",
+    "scoreRefreshMinutesLabel": "Score refresh interval (minutes)",
+    "scoreRefreshMinutesDescription": "How often to re-read your official score page. Default 15 minutes. Manual refresh always reloads everything."
+}

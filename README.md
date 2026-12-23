@@ -11,6 +11,7 @@ A personal collection of [TX-5DR](https://tx5dr.com/) plugins, laid out in the s
 | [`tx5dr-qrz-web-upload`](./tx5dr-qrz-web-upload) | 2.0.0 | 2.6.0 | Uploads local QSOs to QRZ Logbook with a QRZ **website** login (account + password). Upload only (no download, no reconciliation); daily and every-N-hours scheduling. Independent of the built-in API-key `qrz-sync`. |
 | [`tx5dr-cqww-cw`](./tx5dr-cqww-cw) | 1.0.0 | 2.6.0 | Semi-automatic CQ WW CW contest assistant: DX spots (HamQTH CSV, DX Summit, DX cluster / RBN), click-to-QSY, CW macros, dupe check, scored logging and Cabrillo / ADIF export. |
 | [`tx5dr-dx-spots`](./tx5dr-dx-spots) | 1.2.4 | 2.6.0 | DX Spots panel on the main page (screenshot-style layout): live HamQTH / DX Summit / Telnet DX cluster / RBN spots with DXCC / new-band flags (New band = this call not yet worked on the spot's band, shown with Unworked; New call = never worked on any band; New DXCC = entity never worked in the whole log), band / mode / worked filters, stat chips, bundled flag images, QRZ / HamQTH lookup links after each call, and click-to-QSY (160 m–6 m only). |
+| [`tx5dr-wwa`](./tx5dr-wwa) | 1.0.1 | 2.6.0 | World Wide Award (hamaward.cloud) main-page panel: OnAir special stations + DX cluster spots, worked-today badge / filter by band and mode (UTC day, checked against every operator's local logbook), my official WWA score (rank / points / QSO / modes / bands), click-to-QSY on spots. Award code is a setting (471 = WWA 2027, 405 = WWA 2026). |
 | [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.1.1 | 2.5.0 | Bit-wise native ioctl (TIOCMBIS/TIOCMBIC) for the CW key line — fixes `ENOTTY` on CP2105 ECI. |
 | [`tx5dr-cw-safe-keying`](./tx5dr-cw-safe-keying) | 1.0.0 | 2.5.0 | Always release the CW key line and close the CW port when leaving CW mode. |
 | [`tx5dr-hamlib-ptt-guard`](./tx5dr-hamlib-ptt-guard) | 2.0.0 | 2.5.0 | Hard timeout for every PTT write and retry for PTT-off, so a stuck CAT call can no longer hold PTT down. |
@@ -38,6 +39,7 @@ tx-5dr-plugins/
     README.md
   tx5dr-cqww-cw/              # contest assistant (index.mjs, ui/, locales/)
   tx5dr-dx-spots/             # main-page DX Spots panel (index.mjs, ui/, locales/)
+  tx5dr-wwa/                  # main-page WWA (hamaward.cloud) panel (index.mjs, wwa-parse.mjs, ui/, locales/)
   tx5dr-alc-guard/
   tx5dr-cw-native-pin/        # + addon/cw-keyer-pin/ (@tx5dr/cw-keyer-pin source & Linux x64 prebuilt)
   tx5dr-cw-safe-keying/
@@ -77,13 +79,13 @@ On Windows, copy the plugin directory into TX-5DR's data directory `plugins` fol
 - Developed and tested against **TX-5DR 1.1.0 nightly** builds (plugin API 2.8) with a **Yaesu FT-891**; most hooks exist to work around FT-891 / CAT / CP2105 quirks.
 - `tx5dr-cw-native-pin` is Linux-only (it uses Linux serial ioctls). It needs the `@tx5dr/cw-keyer-pin` native addon, which TX-5DR does not ship; it prefers a copy already present in the host's `node_modules` (left by the earlier patch) and otherwise uses the copy bundled with the plugin (`addon/cw-keyer-pin/`, sources plus a prebuilt Linux x64 binary; see the plugin README for how to rebuild it on other architectures).
 - The other plugins wrap host classes by name. If a future TX-5DR version removes one of those symbols, the plugin stays inactive and writes a clear error to the journal instead of breaking anything.
-- `tx5dr-alc-guard` and `tx5dr-qrz-web-upload` require plugin API 2.6.0 or newer; the rest require 2.5.0.
+- `tx5dr-alc-guard`, `tx5dr-qrz-web-upload`, `tx5dr-cqww-cw`, `tx5dr-dx-spots` and `tx5dr-wwa` require plugin API 2.6.0 or newer; the rest require 2.5.0.
 
 ## Security and privacy
 
 - Nothing sensitive is stored in this repository: no credentials, API keys, callsigns or private host addresses.
 - `tx5dr-qrz-web-upload` keeps the QRZ username, password and session cookies **only** in the local TX-5DR plugin data on your own host (`<data dir>/plugin-data/tx5dr-qrz-web-upload/global.json`, readable by the TX-5DR service account only). The password is never sent back to the settings page and goes nowhere except `qrz.com`; the two-factor code is not stored. Protect access to the host accordingly, and note that the password is stored in plain text as it must be sent to QRZ's login endpoint.
-- Permissions requested: `tx5dr-qrz-web-upload` → `network`, `logbook:read`, `logbook:write`, `logbook:sync`; `tx5dr-swr-guard` → `network` (optional webhook only); `tx5dr-cqww-cw` → `network` (DX spots, prefix / callbook downloads, Telnet DX cluster); `tx5dr-dx-spots` → `network` (HamQTH / DX Summit spot feeds, Telnet DX cluster / RBN, cty.dat), `logbook:read` (worked / DXCC status). All other plugins request no permissions.
+- Permissions requested: `tx5dr-qrz-web-upload` → `network`, `logbook:read`, `logbook:write`, `logbook:sync`; `tx5dr-swr-guard` → `network` (optional webhook only); `tx5dr-cqww-cw` → `network` (DX spots, prefix / callbook downloads, Telnet DX cluster); `tx5dr-dx-spots` → `network` (HamQTH / DX Summit spot feeds, Telnet DX cluster / RBN, cty.dat), `logbook:read` (worked / DXCC status); `tx5dr-wwa` → `network` (hamaward.cloud award / score pages), `logbook:read` (worked-today check). All other plugins request no permissions.
 - `tx5dr-cqww-cw` keeps its contest log and caches in the local TX-5DR plugin data (`plugin-data/tx5dr-cqww-cw/`); it sends nothing except the requests needed to fetch spot / prefix data and to reach the DX cluster you configure.
 
 ## License

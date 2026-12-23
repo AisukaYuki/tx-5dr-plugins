@@ -1,0 +1,55 @@
+{
+  "name": "tx5dr-plugin-tx5dr-wwa",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "build": "node -e \"console.log('No build step required: these plugins are plain ESM JavaScript.')\""
+  },
+  "tx5drPlugin": {
+    "pluginName": "tx5dr-wwa",
+    "title": "WWA Panel",
+    "description": "World Wide Award (hamaward.cloud) panel on the main page: OnAir stations and DX cluster spots, band / mode / worked-today filters, my official WWA score, click-to-QSY.",
+    "minPluginApiVersion": "2.6.0",
+    "entry": "index.mjs",
+    "include": [
+      {
+        "to": "index.mjs",
+        "from": "index.mjs"
+      },
+      {
+        "to": "wwa-parse.mjs",
+        "from": "wwa-parse.mjs"
+      },
+      {
+        "to": "tx5dr-plugin.json",
+        "from": "tx5dr-plugin.json"
+      },
+      {
+        "to": "ui",
+        "from": "ui"
+      },
+      {
+        "to": "locales",
+        "from": "locales"
+      }
+    ],
+    "categories": [
+      "dx",
+      "award",
+      "wwa",
+      "panel"
+    ],
+    "keywords": [
+      "wwa",
+      "world wide award",
+      "hamaward",
+      "onair",
+      "dx",
+      "spots",
+      "qsy",
+      "worked"
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="wwaTitle">WWA</title>
+  <link rel="stylesheet" href="wwa.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <span class="head-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path></svg>
+      </span>
+      <span class="title" data-i18n="wwaTitle">WWA</span>
+      <span class="op" id="operator"></span>
+    </header>
+
+    <div class="chips">
+      <span class="chip chip-orange"><span data-i18n="chipUnworked">Not worked today</span><b id="cUnworked">0</b></span>
+      <span class="chip chip-green"><span data-i18n="chipWorked">Worked today</span><b id="cWorked">0</b></span>
+      <span class="chip chip-blue"><span data-i18n="chipOnAir">OnAir</span><b id="cOnAir">0</b></span>
+      <span class="chip chip-grey"><span data-i18n="chipSpots">Spots</span><b id="cSpots">0</b></span>
+    </div>
+
+    <div class="refresh-row">
+      <button type="button" class="refresh" id="refresh" data-i18n="refresh">Refresh</button>
+      <span class="event" id="event"></span>
+      <span class="err" id="error"></span>
+    </div>
+
+    <div class="sources" id="sources"></div>
+    <div class="myline" id="myline"></div>
+    <div class="official" id="official"></div>
+
+    <div class="tabs-row">
+      <button type="button" class="tab active" id="tabAll"><span data-i18n="statusAll">All status</span><b id="tAll">0</b></button>
+      <button type="button" class="tab" id="tabUnworked"><span data-i18n="statusUnworked">Not worked today</span><b id="tUnworked">0</b></button>
+      <button type="button" class="tab" id="tabWorked"><span data-i18n="statusWorked">Worked today</span><b id="tWorked">0</b></button>
+      <label class="chk"><input type="checkbox" id="onlyOnAir" /><span data-i18n="tagOnAir">OnAir</span></label>
+      <select class="sel" id="bandSel" aria-label="band"></select>
+    </div>
+    <div class="tabs-row">
+      <select class="sel" id="modeSel" aria-label="mode"></select>
+      <input id="search" class="search" type="search" autocomplete="off" spellcheck="false" placeholder="" />
+    </div>
+
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" data-i18n="empty" hidden>No OnAir or spots</div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="wwa.js"></script>
+</body>
+</html>
