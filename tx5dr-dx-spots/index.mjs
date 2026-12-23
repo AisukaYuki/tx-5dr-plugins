@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,
@@ -1202,6 +1202,7 @@ async function buildState() {
         const newBand = !!dxccKey && dxccWorked && !dxccBandWorked;
         const workedBand = worked.band.has(key);
         const workedAny = worked.any.has(spot.call);
+        const newCall = !workedAny;
         return {
             ...spot,
             dxcc,
@@ -1209,9 +1210,11 @@ async function buildState() {
             newDxcc,
             newBand,
             newTarget: newDxcc || newBand,
+            newCall,
             worked: workedAny,
             workedBand,
-            status: workedBand ? 'worked' : (workedAny ? 'other' : 'new'),
+            // 通联状态只看当前 spot 的波段：本波段没通联就是未通联（别的波段通没通不影响）。
+            status: workedBand ? 'worked' : 'unworked',
         };
     }).sort((a, b) => (b.time || 0) - (a.time || 0));
     const bandSet = new Set(spots.map((s) => s.band));
@@ -1237,8 +1240,9 @@ async function buildState() {
         modes: MODE_ORDER.filter((m) => modeSet.has(m)),
         totals: {
             total: spots.length,
-            worked: spots.filter((s) => s.worked).length,
-            unworked: spots.filter((s) => !s.worked).length,
+            worked: spots.filter((s) => s.workedBand).length,
+            unworked: spots.filter((s) => !s.workedBand).length,
+            newCall: spots.filter((s) => s.newCall).length,
             newDxcc: spots.filter((s) => s.newDxcc).length,
             newBand: spots.filter((s) => s.newBand).length,
             newTarget: spots.filter((s) => s.newTarget).length,
@@ -1535,6 +1539,7 @@ const LOCALES = {
         badgeWorked: '已通联',
         badgeOtherBand: '其他波段',
         badgeUnworked: '未通联',
+        badgeNewCall: '新呼号',
         logLine: '日志 {dxcc} DXCC / {qso} QSO',
         srcOk: '正常',
         srcFail: '失败',
@@ -1567,6 +1572,7 @@ const LOCALES = {
         badgeWorked: 'Worked',
         badgeOtherBand: 'Other band',
         badgeUnworked: 'Unworked',
+        badgeNewCall: 'New call',
         logLine: 'Log {dxcc} DXCC / {qso} QSO',
         srcOk: 'OK',
         srcFail: 'failed',

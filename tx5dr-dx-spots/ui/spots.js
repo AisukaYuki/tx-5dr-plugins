@@ -321,20 +321,26 @@
         el.modeSel.value = mode;
     }
 
-    function badgeOf(s) {
+    function badgesOf(s) {
+        var list = [];
         if (s.newDxcc) {
-            return { cls: 'newdxcc', text: tr('badgeNewDxcc') };
+            list.push({ cls: 'newdxcc', text: tr('badgeNewDxcc') });
         }
-        if (s.newBand) {
-            return { cls: 'newband', text: tr('badgeNewBand') };
+        else if (s.newBand) {
+            list.push({ cls: 'newband', text: tr('badgeNewBand') });
         }
+        // 通联状态只看当前 spot 的波段：本波段通联过 = 已通联，否则 = 未通联。
         if (s.workedBand) {
-            return { cls: 'worked', text: tr('badgeWorked') };
+            list.push({ cls: 'worked', text: tr('badgeWorked') });
         }
-        if (s.worked) {
-            return { cls: 'otherband', text: tr('badgeOtherBand') };
+        else {
+            list.push({ cls: 'unworked', text: tr('badgeUnworked') });
+            // 新呼号：这个呼号在任何波段都没通联过；别的波段通联过、当前波段没通联的不算。
+            if (s.newCall) {
+                list.push({ cls: 'newcall', text: tr('badgeNewCall') });
+            }
         }
-        return { cls: 'unworked', text: tr('badgeUnworked') };
+        return list;
     }
 
     function buildRow(s) {
@@ -348,8 +354,10 @@
         line1.appendChild(makeSpan('call', s.call || ''));
         line1.appendChild(makeSpan('freq', fmtKhz(s.khz)));
         line1.appendChild(makeSpan('bm', (String(s.band || '').toLowerCase() + ' ' + (s.mode || 'OTHER')).trim()));
-        var badge = badgeOf(s);
-        line1.appendChild(makeSpan('badge ' + badge.cls, badge.text));
+        var badges = badgesOf(s);
+        for (var bi = 0; bi < badges.length; bi++) {
+            line1.appendChild(makeSpan('badge ' + badges[bi].cls, badges[bi].text));
+        }
         var time = makeSpan('time', fmtTime(s.time));
         time.title = fmtFull(s.time);
         line1.appendChild(time);
