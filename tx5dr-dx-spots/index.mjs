@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,

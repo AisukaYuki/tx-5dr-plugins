@@ -1,6 +1,6 @@
 # tx5dr-dx-spots
 
-**DX Spots Panel** — a standalone module that sits on the TX-5DR main page and shows live DX spots. Version **1.2.1** makes the worked status follow the spot's own band only (unworked on this band = **Unworked**, even if worked on another band) and adds a **New call** badge for unworked spots whose callsign has never been worked on any band. It keeps the v1.2.0 Telnet sources (DX cluster and RBN), the compact panel layout (stat chips, tabs, source status dots, rounded spot rows) and bundled country-flag images.
+**DX Spots Panel** — a standalone module that sits on the TX-5DR main page and shows live DX spots. Version **1.2.2** makes the spot list follow the page height: inside the main-right panel the page fills the iframe, the list takes all the remaining height and scrolls only when there are more spots than fit. It keeps the v1.2.1 rule that the worked status follows the spot's own band only (with a **New call** badge for calls never worked on any band), the v1.2.0 Telnet sources (DX cluster and RBN), the compact panel layout (stat chips, tabs, source status dots, rounded spot rows) and bundled country-flag images.
 
 > 中文说明见文末。
 
@@ -76,6 +76,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - No personal data is stored by this plugin: it only reads the local logbook, fetches the public spot feeds (HamQTH, DX Summit and, when enabled, the configured Telnet cluster / RBN) and caches `cty.dat`. Spot text comes from third-party feeds and is displayed as plain text. Telnet login calls are sent only to the configured cluster / RBN host.
 
 ### Version notes
+- **1.2.2** — The spot list now follows the page height. The main-right panel is rendered with `fillHeight` (the iframe fills the pane), so the page becomes a full-height flex column: header, chips, source status and tabs stay fixed and the `.list` takes the remaining height (`flex: 1 1 auto; min-height: 0; max-height: none`) and scrolls inside when the spots overflow. When the page is embedded with `_autoHeight=1` elsewhere, the previous auto-height behaviour with a 470 px list cap is kept.
 - **1.2.1** — Worked status now follows only the current spot's band: a call worked on another band but not on this band is shown as **Unworked** (the "Other band" badge is gone). Unworked spots whose callsign has never been worked on any band get an additional **New call** badge.
 - **1.2.0** — Added two Telnet spot sources: a DX cluster (default `dxc.w1nr.net:23`, optional `SET/SKIMMER`) and a direct RBN stream (`telnet.reversebeacon.net:7000`), with settings and reconnect logic matching the CQ WW CW plugin. The footer now shows the count of each of the four sources.
 - **1.1.1** — Removed the 2 m (2M) and 70 cm (70CM) bands; only 160 m–6 m spots are shown. Country flags are now bundled PNG images (`ui/flags/<iso>.png`, 205 ISO codes, 20×13 px, from flagcdn.com) instead of Unicode emoji, because Windows browsers do not render flag emoji.
@@ -83,7 +84,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 
 ## 中文说明
 
-**tx5dr-dx-spots（DX Spots 面板）v1.2.1**：挂在 TX-5DR **主页**右侧（iframe，slot `main-right`，page `dx-spots`）的独立小模块。v1.2.1 起「通联状态」只看当前 spot 的波段（本波段没通联就标「未通联」，别的波段通没通不影响），并给从未在任何波段通联过的呼号加「新呼号」标记；同时保留 v1.2.0 新增的两路 Telnet 报点来源（DX 集群与 RBN 直连）。界面模仿紧凑的报点面板：顶部标题 + 呼号·网格、四个统计 chip、刷新按钮、数据源状态点、日志统计行、两个页签 + “只看新目标” + 波段下拉、模式下拉 + 搜索框、圆角报点行。只读日志、只拉公共 spot 源，不写日志、不发射。
+**tx5dr-dx-spots（DX Spots 面板）v1.2.2**：挂在 TX-5DR **主页**右侧（iframe，slot `main-right`，page `dx-spots`）的独立小模块。v1.2.2 起 spots 列表跟随页面高度：面板内的页面撑满 iframe，列表占满剩余高度，超出的部分在列表内滚动；v1.2.1 起「通联状态」只看当前 spot 的波段（本波段没通联就标「未通联」，别的波段通没通不影响），并给从未在任何波段通联过的呼号加「新呼号」标记；同时保留 v1.2.0 新增的两路 Telnet 报点来源（DX 集群与 RBN 直连）。界面模仿紧凑的报点面板：顶部标题 + 呼号·网格、四个统计 chip、刷新按钮、数据源状态点、日志统计行、两个页签 + “只看新目标” + 波段下拉、模式下拉 + 搜索框、圆角报点行。只读日志、只拉公共 spot 源，不写日志、不发射。
 
 - **数据源（HTTP）**：并行拉取 HamQTH DX 集群 CSV（`spotUrl`，默认 `https://www.hamqth.com/dxc_csv.php?limit=400`）与 DX Summit JSON（`dxsummitEnabled` / `dxsummitUrl`，默认 `https://www.dxsummit.fi/api/v1/spots?limit=1000`），单路 12 s 超时。按「呼号 + 波段」合并去重（取时间较新者，备注/国家/大洲/ADIF 号互补），超过 `spotTtlMinutes` 过期，每个波段保留最新 `maxSpots` 条；定时刷新（`refreshSeconds`，最短 15 s）并支持「刷新」按钮。
 - **数据源（Telnet，与 CQ WW CW 插件同一套参数）**：**DX 集群**（`clusterEnabled` 默认开）`clusterHost` `dxc.w1nr.net`、`clusterPort` `23`，用 `clusterLogin` 或本机操作员呼号 + 随机 `-SSID`（如 `BG5FRH-27`）登录，看到 `Hello` 后发 `SET/DX`，`clusterSkimmer`（默认开）再发 `SET/SKIMMER` 让集群推送 RBN 的 CW skimmer 报点；断线 30 s 后重连，90 s 无数据发换行保活。**RBN 直连**（`rbnEnabled` 默认开）`rbnHost` `telnet.reversebeacon.net`、`rbnPort` `7000`，用 `rbnLogin` 或操作员呼号登录。两路都解析经典 `DX de SPOTTER: 14025.0 CALL comment 1234Z` 行，按频率得出波段（仅 160 m–6 m）、按备注识别模式，并入同一个 spot 池（`source: "cluster"` / `"rbn"`）。
@@ -104,6 +105,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - **隐私**：插件本身不保存任何个人数据——只读本机日志、只拉上述公共 spot 源（HamQTH、DX Summit 以及启用时配置的 Telnet 集群 / RBN）并缓存 `cty.dat`；spot 文本来自第三方，按纯文本显示。Telnet 登录呼号只发送给所配置的集群 / RBN 主机。
 
 ### 版本说明
+- **1.2.2**：spots 列表跟随页面高度。主页右侧面板以 `fillHeight` 渲染（iframe 撑满面板），页面改为整高 flex 列：标题、统计 chip、来源状态、页签固定，`.list` 占满剩余高度（`flex: 1 1 auto; min-height: 0; max-height: none`），超出时列表内滚动；被别处以 `_autoHeight=1` 自动高度嵌入时保持原来的自然高度 + 470 px 列表上限。
 - **1.2.1**：通联状态只跟随当前 spot 的波段——别的波段通联过但本波段没通联的，也标「未通联」（去掉「其他波段」徽标）；未通联且从未在任何波段通联过的呼号额外加「新呼号」徽标。
 - **1.2.0**：新增两路 Telnet 报点来源——DX 集群（默认 `dxc.w1nr.net:23`，可选 `SET/SKIMMER`）与 RBN 直连（`telnet.reversebeacon.net:7000`），设置项与重连逻辑和 CQ WW CW 插件一致；页脚分别显示四路来源的条数。
 - **1.1.1**：去掉 2 m（2M）与 70 cm（70CM）波段，只显示 160 m–6 m；国旗改为插件自带的 PNG 图片（`ui/flags/<iso>.png`，205 个 ISO 代码，20×13 px，来自 flagcdn.com），因为 Windows 浏览器不渲染国旗 emoji。

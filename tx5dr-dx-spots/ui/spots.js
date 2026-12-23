@@ -6,6 +6,18 @@
 (function () {
     'use strict';
 
+    // 主页右侧面板（main-right）以 fillHeight 渲染：iframe 高度 = 面板高度。
+    // 此时让整个页面撑满 iframe、spots 列表占满剩余高度并内部滚动；
+    // 被别处以自动高度（_autoHeight=1）嵌入时保持原来的自然高度行为。
+    try {
+        if (!/[?&]_autoHeight=1(?:&|$)/.test(window.location.search)) {
+            document.documentElement.classList.add('fill-height');
+        }
+    }
+    catch (e) {
+        // ignore
+    }
+
     var POLL_MS = 5000;
     var MAX_ROWS = 500;
 
