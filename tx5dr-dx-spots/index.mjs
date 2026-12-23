@@ -11,12 +11,13 @@
  * 只读日志簿，不写任何 QSO；不接管发射。
  */
 
+import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,
@@ -260,6 +261,11 @@ let refreshInFlight = null;
 let workedCache = { at: 0, any: new Set(), band: new Set(), stamp: '', callsigns: '' };
 const WORKED_CACHE_MS = 10000;
 const FETCH_TIMEOUT_MS = 12000;
+/** 每个数据源最近一次抓取是否成功。 */
+const sourceStatus = {
+    hamqth: { ok: true, error: '' },
+    dxsummit: { ok: true, error: '' },
+};
 
 function errText(error) {
     return error instanceof Error ? error.message : String(error);
@@ -287,6 +293,250 @@ function readSettings(config) {
         dxsummitEnabled: config?.dxsummitEnabled !== false,
         dxsummitUrl: text('dxsummitUrl', DEFAULT_SETTINGS.dxsummitUrl),
     };
+}
+
+// ───────────────────────── DXCC（cty.dat） ─────────────────────────
+//
+// 统计“已通 DXCC”“未通 DXCC 候选”“新波段”需要知道每个呼号属于哪个 DXCC 实体。
+// 用 country-files.com 的 cty.dat（与 cqww 插件同一份数据源），缓存到插件数据目录，
+// 24 小时刷新一次；拉不到时用缓存，再没有就退回 spot 自带的 country 字段。
+
+const CTY_URL = 'https://www.country-files.com/cty/cty.dat';
+const CTY_REFRESH_MS = 24 * 60 * 60 * 1000;
+const TOTAL_DXCC = 340;
+
+/** cty.dat 里的国家名 → ISO 3166-1 alpha-2（查不到就退回地球图标）。 */
+const COUNTRY_ISO = {
+    'China': 'CN', 'Hong Kong': 'HK', 'Macao': 'MO', 'Taiwan': 'TW',
+    'Japan': 'JP', 'Republic of Korea': 'KR', 'South Korea': 'KR', 'North Korea': 'KP',
+    'United States': 'US', 'Alaska': 'US', 'Hawaii': 'US', 'Canada': 'CA', 'Mexico': 'MX',
+    'Fed. Rep. of Germany': 'DE', 'Germany': 'DE', 'France': 'FR', 'Italy': 'IT', 'Sicily': 'IT',
+    'Sardinia': 'IT', 'Spain': 'ES', 'Balearic Islands': 'ES', 'Canary Islands': 'ES',
+    'Ceuta & Melilla': 'ES', 'Portugal': 'PT', 'Madeira': 'PT', 'Azores': 'PT',
+    'United Kingdom': 'GB', 'England': 'GB', 'Scotland': 'GB', 'Wales': 'GB',
+    'Northern Ireland': 'GB', 'Guernsey': 'GG', 'Jersey': 'JE', 'Isle of Man': 'IM',
+    'Ireland': 'IE', 'Norway': 'NO', 'Sweden': 'SE', 'Finland': 'FI', 'Denmark': 'DK',
+    'Netherlands': 'NL', 'Belgium': 'BE', 'Luxembourg': 'LU', 'Switzerland': 'CH',
+    'Austria': 'AT', 'Poland': 'PL', 'Czech Republic': 'CZ', 'Slovak Republic': 'SK',
+    'Hungary': 'HU', 'Romania': 'RO', 'Bulgaria': 'BG', 'Greece': 'GR', 'Turkey': 'TR',
+    'European Turkey': 'TR', 'Croatia': 'HR', 'Slovenia': 'SI', 'Serbia': 'RS',
+    'Bosnia-Herzegovina': 'BA', 'Montenegro': 'ME', 'North Macedonia': 'MK', 'Albania': 'AL',
+    'Ukraine': 'UA', 'Belarus': 'BY', 'Moldova': 'MD', 'Lithuania': 'LT', 'Latvia': 'LV',
+    'Estonia': 'EE', 'European Russia': 'RU', 'Asiatic Russia': 'RU', 'Kaliningrad': 'RU',
+    'Georgia': 'GE', 'Armenia': 'AM', 'Azerbaijan': 'AZ', 'Kazakhstan': 'KZ',
+    'Uzbekistan': 'UZ', 'Turkmenistan': 'TM', 'Tajikistan': 'TJ', 'Kyrgyzstan': 'KG',
+    'Israel': 'IL', 'Lebanon': 'LB', 'Jordan': 'JO', 'Syria': 'SY', 'Iraq': 'IQ',
+    'Saudi Arabia': 'SA', 'United Arab Emirates': 'AE', 'Qatar': 'QA', 'Kuwait': 'KW',
+    'Bahrain': 'BH', 'Oman': 'OM', 'Yemen': 'YE', 'Iran': 'IR', 'Afghanistan': 'AF',
+    'Pakistan': 'PK', 'India': 'IN', 'Nepal': 'NP', 'Bangladesh': 'BD', 'Sri Lanka': 'LK',
+    'Thailand': 'TH', 'Viet Nam': 'VN', 'Vietnam': 'VN', 'Laos': 'LA', 'Cambodia': 'KH',
+    'Myanmar': 'MM', 'Malaysia': 'MY', 'Singapore': 'SG', 'Indonesia': 'ID',
+    'Philippines': 'PH', 'Brunei': 'BN', 'Mongolia': 'MN',
+    'Australia': 'AU', 'New Zealand': 'NZ', 'Papua New Guinea': 'PG', 'Fiji': 'FJ',
+    'Solomon Islands': 'SB', 'Vanuatu': 'VU', 'New Caledonia': 'NC', 'Guam': 'GU',
+    'Northern Mariana Islands': 'MP', 'Palau': 'PW', 'Micronesia': 'FM',
+    'Marshall Islands': 'MH', 'Kiribati': 'KI', 'Samoa': 'WS', 'Tonga': 'TO',
+    'American Samoa': 'AS', 'French Polynesia': 'PF', 'Cook Islands': 'CK',
+    'South Africa': 'ZA', 'Namibia': 'NA', 'Botswana': 'BW', 'Zimbabwe': 'ZW',
+    'Mozambique': 'MZ', 'Zambia': 'ZM', 'Malawi': 'MW', 'Tanzania': 'TZ', 'Kenya': 'KE',
+    'Uganda': 'UG', 'Ethiopia': 'ET', 'Nigeria': 'NG', 'Ghana': 'GH', "Cote d'Ivoire": 'CI',
+    'Senegal': 'SN', 'Morocco': 'MA', 'Algeria': 'DZ', 'Tunisia': 'TN', 'Libya': 'LY',
+    'Egypt': 'EG', 'Sudan': 'SD', 'Madagascar': 'MG', 'Mauritius': 'MU', 'Reunion': 'RE',
+    'Seychelles': 'SC', 'Angola': 'AO', 'Cameroon': 'CM', 'Gabon': 'GA', 'Congo': 'CG',
+    'Dem. Rep. of the Congo': 'CD', 'Brazil': 'BR', 'Argentina': 'AR', 'Chile': 'CL',
+    'Peru': 'PE', 'Colombia': 'CO', 'Venezuela': 'VE', 'Ecuador': 'EC', 'Bolivia': 'BO',
+    'Paraguay': 'PY', 'Uruguay': 'UY', 'Guyana': 'GY', 'Suriname': 'SR',
+    'Trinidad & Tobago': 'TT', 'Cuba': 'CU', 'Jamaica': 'JM', 'Haiti': 'HT',
+    'Dominican Republic': 'DO', 'Puerto Rico': 'PR', 'Bahamas': 'BS', 'Barbados': 'BB',
+    'Costa Rica': 'CR', 'Panama': 'PA', 'Guatemala': 'GT', 'Honduras': 'HN',
+    'El Salvador': 'SV', 'Nicaragua': 'NI', 'Belize': 'BZ', 'Bermuda': 'BM',
+    'Iceland': 'IS', 'Greenland': 'GL', 'Faroe Islands': 'FO', 'Malta': 'MT',
+    'Cyprus': 'CY', 'Gibraltar': 'GI', 'Monaco': 'MC', 'Andorra': 'AD', 'San Marino': 'SM',
+    'Liechtenstein': 'LI', 'Vatican City': 'VA', 'Kosovo': 'XK', 'Antarctica': 'AQ',
+    'Corsica': 'FR', 'Galapagos Islands': 'EC', 'Madeira Islands': 'PT',
+    'Christmas Island': 'CX', 'Cocos (Keeling) Islands': 'CC', 'Cocos Island': 'CC',
+    'Norfolk Island': 'NF', 'Lord Howe Island': 'AU', 'Macquarie Island': 'AU',
+    'Willis Island': 'AU', 'Chatham Islands': 'NZ', 'Kermadec Islands': 'NZ',
+    'Auckland Islands': 'NZ', 'Antipodes Islands': 'NZ', 'Campbell Island': 'NZ',
+    'Crete': 'GR', 'Dodecanese': 'GR', 'Mount Athos': 'GR', 'Rhodes': 'GR',
+    'Shetland Islands': 'GB', 'Orkney Islands': 'GB', 'Hebrides': 'GB',
+    'Svalbard': 'SJ', 'Jan Mayen': 'SJ', 'Bear Island': 'SJ', 'Market Reef': 'AX',
+    'Aland Islands': 'AX', 'Republic of Srpska': 'BA', 'Franz Josef Land': 'RU',
+    'Aruba': 'AW', 'Curacao': 'CW', 'Bonaire': 'BQ', 'Sint Maarten': 'SX',
+    'Saba & St. Eustatius': 'BQ', 'Anguilla': 'AI', 'Montserrat': 'MS',
+    'British Virgin Islands': 'VG', 'US Virgin Islands': 'VI',
+    'Turks & Caicos Islands': 'TC', 'Cayman Islands': 'KY', 'Antigua': 'AG',
+    'St. Kitts & Nevis': 'KN', 'Dominica': 'DM', 'St. Lucia': 'LC',
+    'St. Vincent': 'VC', 'Grenada': 'GD', 'Tobago': 'TT',
+    'Falkland Islands': 'FK', 'South Georgia': 'GS', 'South Sandwich Islands': 'GS',
+    'Pitcairn Island': 'PN', 'Ducie Island': 'PN', 'Henderson Island': 'PN',
+    'Marquesas Islands': 'PF', 'Austral Islands': 'PF', 'Tuamotu Islands': 'PF',
+    'Revillagigedo': 'MX', 'Guadalupe Island': 'MX', 'San Andres & Providencia': 'CO',
+    'Malpelo Island': 'CO', 'Juan Fernandez Islands': 'CL', 'Easter Island': 'CL',
+    'Fernando de Noronha': 'BR', 'Trindade & Martim Vaz': 'BR',
+    'Bouvet': 'BV', 'Heard Island': 'HM', 'Kerguelen Islands': 'TF',
+    'Crozet Islands': 'TF', 'Amsterdam & St. Paul Islands': 'TF',
+    'Rodriguez Island': 'MU', 'Agalega Islands': 'MU', 'St. Brandon': 'MU',
+    'Pr. Edward & Marion Islands': 'ZA', 'South Shetland Islands': 'AQ',
+    'South Orkney Islands': 'AQ', 'Peter I Island': 'AQ', 'Clipperton Island': 'FR',
+};
+
+function countryIso(name) {
+    if (!name) {
+        return '';
+    }
+    const raw = String(name).trim();
+    const clean = raw.replace(/\s*\([^)]*\)\s*/g, '').trim();
+    return COUNTRY_ISO[clean] ?? COUNTRY_ISO[raw] ?? '';
+}
+
+let dataRootCache = null;
+
+/** 插件数据目录：<dataRoot>/plugin-data/<pluginName>（与宿主约定一致，路径按插件位置推）。 */
+function pluginDataDir() {
+    if (!dataRootCache) {
+        try {
+            const self = fileURLToPath(import.meta.url);
+            dataRootCache = path.resolve(path.dirname(self), '..', '..');
+        }
+        catch {
+            dataRootCache = process.env.TX5DR_DATA_DIR || path.join(process.cwd(), 'tx5dr-data');
+        }
+    }
+    return `${dataRootCache}/plugin-data/${PLUGIN_NAME}`;
+}
+
+let ctyTable = null;
+let ctyLoadedAt = 0;
+let ctyLoading = null;
+const ctyLookupCache = new Map();
+
+/**
+ * 解析 cty.dat。实体行：Country: CQ: ITU: Cont: lat: lon: tz: prefix: ；
+ * 前缀行以空格开头、以 ; 结尾，逗号分隔，可能带 (分区)[分区] 后缀或 = 精确呼号。
+ */
+function parseCty(text) {
+    const entries = [];
+    let current = null;
+    for (const rawLine of String(text ?? '').split(/\r?\n/)) {
+        if (!rawLine.trim()) {
+            continue;
+        }
+        if (!rawLine.startsWith(' ')) {
+            const fields = rawLine.split(':');
+            if (fields.length < 9) {
+                current = null;
+                continue;
+            }
+            current = { country: fields[0].trim(), continent: fields[3].trim() };
+            continue;
+        }
+        if (!current) {
+            continue;
+        }
+        for (const alias of rawLine.replace(/;/g, '').split(',')) {
+            const raw = alias.trim().toUpperCase();
+            if (!raw || raw.startsWith('=')) {
+                continue;
+            }
+            const m = raw.match(/^([A-Z0-9/]+)/);
+            if (!m) {
+                continue;
+            }
+            entries.push({ prefix: m[1], country: current.country, continent: current.continent });
+        }
+    }
+    entries.sort((a, b) => b.prefix.length - a.prefix.length);
+    return entries;
+}
+
+async function loadCty() {
+    if (ctyTable && Date.now() - ctyLoadedAt < CTY_REFRESH_MS) {
+        return ctyTable;
+    }
+    if (ctyLoading) {
+        return ctyLoading;
+    }
+    ctyLoading = (async () => {
+        const fs = await import('node:fs/promises');
+        let text = null;
+        try {
+            const stat = await fs.stat(`${pluginDataDir()}/cty.dat`);
+            if (Date.now() - stat.mtimeMs < CTY_REFRESH_MS) {
+                text = await fs.readFile(`${pluginDataDir()}/cty.dat`, 'utf8');
+            }
+        }
+        catch {
+            // 没有缓存
+        }
+        if (!text) {
+            try {
+                const res = await fetch(CTY_URL, {
+                    signal: AbortSignal.timeout(15000),
+                    headers: { 'User-Agent': `TX-5DR-DX-Spots/${VERSION}` },
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                text = await res.text();
+                await fs.mkdir(pluginDataDir(), { recursive: true });
+                await fs.writeFile(`${pluginDataDir()}/cty.dat`, text, 'utf8');
+                log?.info?.('DX Spots: cty.dat downloaded', { bytes: text.length });
+            }
+            catch (error) {
+                log?.warn?.('DX Spots: cty.dat download failed', { error: errText(error) });
+                try {
+                    text = await fs.readFile(`${pluginDataDir()}/cty.dat`, 'utf8');
+                }
+                catch {
+                    text = null;
+                }
+            }
+        }
+        if (text) {
+            ctyTable = parseCty(text);
+            ctyLoadedAt = Date.now();
+            ctyLookupCache.clear();
+            log?.info?.('DX Spots: cty table ready', { prefixes: ctyTable.length });
+        }
+        return ctyTable;
+    })().finally(() => {
+        ctyLoading = null;
+    });
+    return ctyLoading;
+}
+
+/** 按呼号查 DXCC 实体：去掉 /P 之类的后缀，最长前缀匹配（cty 表已按前缀长度倒序）。 */
+function lookupCall(call) {
+    if (!ctyTable || !ctyTable.length) {
+        return null;
+    }
+    const key = normalizeCall(call);
+    if (!key) {
+        return null;
+    }
+    if (ctyLookupCache.has(key)) {
+        return ctyLookupCache.get(key);
+    }
+    let probe = key;
+    if (key.includes('/')) {
+        const parts = key.split('/').filter(Boolean);
+        const withDigit = parts.filter((x) => /\d/.test(x));
+        const pool = withDigit.length ? withDigit : parts;
+        probe = pool.slice().sort((a, b) => b.length - a.length)[0] || key;
+    }
+    let hit = null;
+    for (const entry of ctyTable) {
+        if (probe.startsWith(entry.prefix)) {
+            hit = entry;
+            break;
+        }
+    }
+    if (ctyLookupCache.size > 5000) {
+        ctyLookupCache.clear();
+    }
+    ctyLookupCache.set(key, hit);
+    return hit;
 }
 
 // ───────────────────────── 引擎单例（QSY 用） ─────────────────────────
@@ -515,15 +765,18 @@ async function refreshSpots() {
     refreshInFlight = (async () => {
         const jobs = [];
         const errors = [];
+        const mark = (id, ok, error) => {
+            sourceStatus[id] = { ok, error: error ? String(error) : '' };
+        };
         if (settings.hamqthEnabled && settings.spotUrl) {
             jobs.push(fetchText(settings.spotUrl)
-                .then((text) => upsertSpots(parseHamQth(text)))
-                .catch((error) => { errors.push(`HamQTH: ${errText(error)}`); }));
+                .then((text) => { upsertSpots(parseHamQth(text)); mark('hamqth', true); })
+                .catch((error) => { const msg = errText(error); mark('hamqth', false, msg); errors.push(`HamQTH: ${msg}`); }));
         }
         if (settings.dxsummitEnabled && settings.dxsummitUrl) {
             jobs.push(fetchText(settings.dxsummitUrl)
-                .then((text) => upsertSpots(parseDxSummit(JSON.parse(text))))
-                .catch((error) => { errors.push(`DXSummit: ${errText(error)}`); }));
+                .then((text) => { upsertSpots(parseDxSummit(JSON.parse(text))); mark('dxsummit', true); })
+                .catch((error) => { const msg = errText(error); mark('dxsummit', false, msg); errors.push(`DXSummit: ${msg}`); }));
         }
         await Promise.all(jobs);
         pruneSpots();
@@ -547,9 +800,19 @@ async function loadWorked(force = false) {
     }
     const any = new Set();
     const band = new Set();
+    const dxcc = new Set();
+    const dxccBand = new Set();
     const names = [];
+    let qsoCount = 0;
+    let operator = { callsign: '', grid: '' };
     try {
         const ops = ctxRef?.operator?.getOtherOperators?.() ?? [];
+        for (const op of ops) {
+            const cs = normalizeCall(op?.callsign);
+            if (cs && !operator.callsign) {
+                operator = { callsign: cs, grid: String(op?.grid ?? '').trim().toUpperCase() };
+            }
+        }
         const callsigns = [...new Set(ops.map((op) => normalizeCall(op?.callsign)).filter(Boolean))];
         names.push(...callsigns);
         for (const cs of callsigns) {
@@ -562,13 +825,24 @@ async function loadWorked(force = false) {
                 const records = snapshot?.records ?? [];
                 for (const qso of records) {
                     const call = normalizeCall(qso?.callsign);
+                    const b = bandFromKhz((Number(qso?.frequency) || 0) / 1000);
+                    qsoCount += 1;
                     if (!call) {
                         continue;
                     }
                     any.add(call);
-                    const b = bandFromKhz((Number(qso?.frequency) || 0) / 1000);
                     if (b) {
                         band.add(`${call}|${b}`);
+                    }
+                    let entity = String(qso?.dxccEntity ?? '').trim().toUpperCase();
+                    if (!entity) {
+                        entity = String(lookupCall(call)?.country ?? '').trim().toUpperCase();
+                    }
+                    if (entity) {
+                        dxcc.add(entity);
+                        if (b) {
+                            dxccBand.add(`${entity}|${b}`);
+                        }
                     }
                 }
             }
@@ -580,18 +854,40 @@ async function loadWorked(force = false) {
     catch (error) {
         log?.warn?.('DX Spots: cannot enumerate operators', { error: errText(error) });
     }
-    workedCache = { at: now, any, band, stamp: `${any.size}:${band.size}`, callsigns: names.join(',') };
+    workedCache = {
+        at: now, any, band, dxcc, dxccBand, qsoCount, operator,
+        stamp: `${any.size}:${band.size}:${dxcc.size}:${dxccBand.size}:${qsoCount}`,
+        callsigns: names.join(','),
+    };
     return workedCache;
 }
 
 async function buildState() {
     const worked = await loadWorked();
+    try {
+        await loadCty();
+    }
+    catch (error) {
+        log?.warn?.('DX Spots: cty lookup unavailable', { error: errText(error) });
+    }
     const spots = currentSpots().map((spot) => {
         const key = `${spot.call}|${spot.band}`;
+        const hit = lookupCall(spot.call);
+        const dxcc = String(hit?.country || spot.country || '').trim();
+        const dxccKey = dxcc.toUpperCase();
+        const dxccWorked = dxccKey ? worked.dxcc.has(dxccKey) : false;
+        const dxccBandWorked = dxccKey ? worked.dxccBand.has(`${dxccKey}|${spot.band}`) : false;
+        const newDxcc = !!dxccKey && !dxccWorked;
+        const newBand = !!dxccKey && dxccWorked && !dxccBandWorked;
         const workedBand = worked.band.has(key);
         const workedAny = worked.any.has(spot.call);
         return {
             ...spot,
+            dxcc,
+            iso: countryIso(dxcc),
+            newDxcc,
+            newBand,
+            newTarget: newDxcc || newBand,
             worked: workedAny,
             workedBand,
             status: workedBand ? 'worked' : (workedAny ? 'other' : 'new'),
@@ -599,6 +895,12 @@ async function buildState() {
     }).sort((a, b) => (b.time || 0) - (a.time || 0));
     const bandSet = new Set(spots.map((s) => s.band));
     const modeSet = new Set(spots.map((s) => s.mode || 'OTHER'));
+    const sourceCounts = { hamqth: 0, dxsummit: 0 };
+    for (const s of spots) {
+        if (s.source === 'hamqth' || s.source === 'dxsummit') {
+            sourceCounts[s.source] += 1;
+        }
+    }
     return {
         settings: {
             refreshSeconds: settings.refreshSeconds,
@@ -614,7 +916,20 @@ async function buildState() {
             total: spots.length,
             worked: spots.filter((s) => s.worked).length,
             unworked: spots.filter((s) => !s.worked).length,
+            newDxcc: spots.filter((s) => s.newDxcc).length,
+            newBand: spots.filter((s) => s.newBand).length,
+            newTarget: spots.filter((s) => s.newTarget).length,
         },
+        dxccWorked: worked.dxcc.size,
+        totalDxcc: TOTAL_DXCC,
+        qsoCount: worked.qsoCount,
+        operator: worked.operator,
+        sources: [
+            { id: 'hamqth', name: 'HamQTH', enabled: settings.hamqthEnabled, ok: sourceStatus.hamqth.ok, error: sourceStatus.hamqth.error },
+            { id: 'dxsummit', name: 'DX Summit', enabled: settings.dxsummitEnabled, ok: sourceStatus.dxsummit.ok, error: sourceStatus.dxsummit.error },
+        ],
+        sourceCounts,
+        ctyReady: !!(ctyTable && ctyTable.length),
         operators: worked.callsigns,
         lastRefreshAt,
         lastError,
@@ -796,18 +1111,28 @@ export default {
 
 const LOCALES = {
     zh: {
-        dxSpotsTitle: 'DX Spots',
+        dxSpotsTitle: 'DX 报点',
         refresh: '刷新',
         refreshing: '刷新中…',
-        all: '全部',
-        unworked: '未通联',
-        worked: '已通联',
-        statusNew: '未通联',
-        statusOther: '其他波段',
-        statusWorked: '已通联',
-        filterBand: '波段',
-        filterMode: '模式',
-        filterWorked: '通联',
+        chipNewDxcc: '未通 DXCC 候选',
+        chipNewBand: '新波段',
+        chipWorkedDxcc: '已通 DXCC',
+        chipSpots: '报点',
+        tabNewDxcc: '未通 DXCC',
+        tabAll: '全部报点',
+        onlyNew: '只看新目标',
+        bandAll: '全部波段',
+        modeAll: '全部模式',
+        badgeNewDxcc: '新 DXCC',
+        badgeNewBand: '新波段',
+        badgeWorked: '已通联',
+        badgeOtherBand: '其他波段',
+        badgeUnworked: '未通联',
+        logLine: '日志 {dxcc} DXCC / {qso} QSO',
+        srcOk: '正常',
+        srcFail: '失败',
+        srcOff: '关闭',
+        footLine: 'HamQTH {h} 条 · DX Summit {d} 条 · 更新 {time} UTC',
         search: '搜索呼号 / 国家 / 备注',
         empty: '暂无 spot',
         count: '显示 {shown} / 共 {total} 条',
@@ -821,15 +1146,25 @@ const LOCALES = {
         dxSpotsTitle: 'DX Spots',
         refresh: 'Refresh',
         refreshing: 'Refreshing…',
-        all: 'All',
-        unworked: 'Unworked',
-        worked: 'Worked',
-        statusNew: 'New',
-        statusOther: 'Other band',
-        statusWorked: 'Worked',
-        filterBand: 'Band',
-        filterMode: 'Mode',
-        filterWorked: 'Worked',
+        chipNewDxcc: 'New DXCC candidates',
+        chipNewBand: 'New band',
+        chipWorkedDxcc: 'DXCC worked',
+        chipSpots: 'Spots',
+        tabNewDxcc: 'New DXCC',
+        tabAll: 'All spots',
+        onlyNew: 'New targets only',
+        bandAll: 'All bands',
+        modeAll: 'All modes',
+        badgeNewDxcc: 'New DXCC',
+        badgeNewBand: 'New band',
+        badgeWorked: 'Worked',
+        badgeOtherBand: 'Other band',
+        badgeUnworked: 'Unworked',
+        logLine: 'Log {dxcc} DXCC / {qso} QSO',
+        srcOk: 'OK',
+        srcFail: 'failed',
+        srcOff: 'off',
+        footLine: 'HamQTH {h} · DX Summit {d} · updated {time} UTC',
         search: 'Search call / country / comment',
         empty: 'No spots',
         count: 'Showing {shown} / {total} spots',

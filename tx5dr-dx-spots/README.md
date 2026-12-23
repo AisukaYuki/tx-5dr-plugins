@@ -1,6 +1,6 @@
 # tx5dr-dx-spots
 
-**DX Spots Panel** — a standalone module that sits on the TX-5DR main page and shows live DX spots, filtered by band, mode and worked / unworked status, with click-to-QSY.
+**DX Spots Panel** — a standalone module that sits on the TX-5DR main page and shows live DX spots. Version **1.1.0** brings a compact panel layout (stat chips, tabs, source status dots, rounded spot rows) and works out which spots are **new DXCC entities / new bands / already worked** from your local logbook.
 
 > 中文说明见文末。
 
@@ -16,19 +16,24 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - **Band** is derived from the spot frequency (kHz): 160M, 80M, 60M, 40M, 30M, 20M, 17M, 15M, 12M, 10M, 6M, 2M, 70CM.
 - **Mode** is inferred from the spotter's comment text first (`FT8`, `FT4`, `FT2`, `JS8`, `JT65`, `JT9`, `MSK144`, `WSPR`, `RTTY`, `PSK`, `OLIVIA`, `MFSK`, `THOR`, `SSTV`, `CW`, `SSB` / `USB` / `LSB` / `PHONE`, `FM`, `AM`, `DMR`, `C4FM`, `D-STAR`); if the text says nothing it falls back to the FT4 / FT8 dial frequencies (±2.5 kHz), the CW segments, the RTTY segments, the FM segments, and finally `SSB` on HF bands or `OTHER`.
 
-### Worked / unworked
+### Worked / unworked and DXCC
 - The plugin reads the local logbooks of all operators (`ctx.operator.getOtherOperators()` → `ctx.logbook.forCallsign(callsign).readQsoSnapshot()`, permission `logbook:read`). The result is cached for 10 s.
-- Every spot is labelled relative to **your log**:
-  - **Worked** (已通联) — this call is already in the log on the **same band**;
-  - **Other band** (其他波段) — this call is in the log, but only on another band;
-  - **New** (未通联) — this call is not in the log at all.
-- The logbook stores frequencies in Hz and has no band field, so the QSO band is computed from `frequency / 1000`.
+- From the log it builds four sets: calls worked (`any`), **call + band** (`band`), **DXCC entities** (`dxcc`) and **entity + band** (`dxccBand`). The entity of a QSO is `qso.dxccEntity`; if that is empty it is looked up from the callsign via cty.dat. The band of a QSO is computed from `frequency / 1000` (the logbook stores Hz and has no band field).
+- **cty.dat**: downloaded from `https://www.country-files.com/cty/cty.dat` (the same source the CQ WW CW plugin uses) and cached at `<dataRoot>/plugin-data/tx5dr-dx-spots/cty.dat`; refreshed every 24 h, and the cached copy is reused when the download fails. Callsigns are matched by longest prefix after stripping `/P`, `/M`, etc. (`BG5FRH` → China, `DL1AA/P` → Fed. Rep. of Germany). If neither the download nor the cache is available, the plugin falls back to the spot's own `country` field.
+- Every spot gets flags and a badge (priority order):
+  1. **New DXCC** (`newDxcc`) — this entity is not in your log at all;
+  2. **New band** (`newBand`) — the entity is worked, but never on this band;
+  3. **Worked** (`workedBand`) — this call is already in the log on the same band;
+  4. **Other band** — this call is in the log, but only on another band;
+  5. **Unworked** — this call is not in the log at all.
 
-### Panel UI
-- Filter rows: **band tabs** (only bands that currently have spots, plus *All*), **mode tabs** (only modes present, plus *All*), **worked filter** (*All / Unworked / Worked*), and a search box (call / country / comment / spotter).
-- Each row shows: UTC time, DX call, frequency (kHz), band chip, mode chip, worked badge, country, comment and the spotter. Click a row to **QSY** to that frequency.
-- The page polls `getState` every 5 s (skipped while the tab is hidden) and only rebuilds the list when spots, worked status, filters or language change. The panel reports its height to the host (`window.tx5dr.resize`) so the iframe fits its content. All spot text is written with `textContent` — nothing is injected as HTML.
-- UI language follows `window.tx5dr.locale` (Chinese / English).
+### Panel UI (v1.1.0)
+- **Header**: broadcast icon, title, and the first operator's callsign · grid.
+- **Stat chips**: *New DXCC candidates* (orange, number of spots whose entity is new), *New band* (blue), *DXCC worked* (`dxccWorked / 340`), *Spots* (total in the pool). `340` is the fixed reference count of current DXCC entities (`TOTAL_DXCC`); the worked count comes from your log.
+- **Refresh** button and error line; **source row** with a status dot per feed (green = last fetch OK, red = failed, grey = disabled) and the **log line** (`Log 128 DXCC / 7968 QSO`).
+- **Tabs**: `New DXCC` (spots with `newDxcc`) and `All spots` (default). Checkbox **New targets only** keeps spots that are `newDxcc` or `newBand`. **Band** select, **Mode** select (only values present in the pool, plus *All*), and a search box (call / country / comment / spotter / localized country name).
+- **Rows**: DX call, frequency in MHz, band + mode, colored badge, UTC time; second line: flag emoji + ISO code + country name + comment (ellipsis). Click a row to **QSY** to that frequency (toast shows success or the reason of failure).
+- The page polls `getState` every 5 s and only rebuilds the list when spots, worked/DXCC sets, filters or language change. It reports its height to the host (`window.tx5dr.resize`) so the iframe fits its content. All spot text is written with `textContent` — nothing is injected as HTML. UI language follows `window.tx5dr.locale` (Chinese / English); country names are localized with `Intl.DisplayNames`.
 
 ### QSY
 - The engine singleton is captured by wrapping `DigitalRadioEngine.prototype.getStatus` (the same approach as the CQ WW CW plugin).
@@ -49,24 +54,30 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 ## Compatibility and notes
 
 - Requires **TX-5DR 1.1.0 or newer**, plugin API **≥ 2.6.0**. Type `utility`, instance scope `global`, permissions: `network`, `logbook:read`.
-- **Cross-platform**: the plugin is plain ESM JavaScript, uses only Node built-ins and global `fetch` / `AbortController` (Node 18+), contains no native code and no platform-specific paths. The `DigitalRadioEngine` export is located at runtime by scanning the host's `packages/server/dist` / `packages/contracts/dist` directories (`resolveBundleExport()`), with candidate roots covering Linux, Windows and macOS (`TX5DR_HOME`, the plugin directory's parents, `process.resourcesPath`, the executable directory, `process.argv`, the working directory; `/opt/tx5dr` and `/usr/share/tx5dr` are appended as Linux defaults).
+- **Cross-platform**: the plugin is plain ESM JavaScript, uses only Node built-ins and global `fetch` / `AbortSignal.timeout` (Node 18+), contains no native code and no platform-specific paths. The `DigitalRadioEngine` export is located at runtime by scanning the host's `packages/server/dist` / `packages/contracts/dist` directories (`resolveBundleExport()`), with candidate roots covering Linux, Windows and macOS (`TX5DR_HOME`, the plugin directory's parents, `process.resourcesPath`, the executable directory, `process.argv`, the working directory; `/opt/tx5dr` and `/usr/share/tx5dr` are appended as Linux defaults). The plugin data directory is derived from the plugin's own location (`<dataRoot>/plugin-data/tx5dr-dx-spots`), which follows the same layout on every platform.
 - A newly copied plugin is **installed but not enabled**; enable it once in the TX-5DR plugin manager (this writes `plugins.configs['tx5dr-dx-spots'] = { "enabled": true, "settings": {} }` into the host config) and it then starts with the service.
 - The panel appears on the **main page** in the `main-right` slot. If you use a narrow window the list scrolls inside a fixed-height area.
-- Log lines use the `DX Spots` prefix: `DX Spots panel installed {…}` (version + effective settings), `DX Spots: refresh error`, `DX Spots: QSY`, `DX Spots: logbook read failed`, `DX Spots: DigitalRadioEngine export not found; QSY will be disabled`.
-- If `DigitalRadioEngine` cannot be found, the plugin stays loaded: spots, filters and worked status still work, only click-to-QSY is disabled.
-- No personal data is stored by this plugin: it only reads the local logbook and fetches the two public spot feeds. Spot text comes from third-party feeds and is displayed as plain text.
+- Log lines use the `DX Spots` prefix: `DX Spots panel installed {…}` (version + effective settings), `DX Spots: cty.dat downloaded`, `DX Spots: cty table ready`, `DX Spots: refresh error`, `DX Spots: QSY`, `DX Spots: logbook read failed`, `DX Spots: DigitalRadioEngine export not found; QSY will be disabled`.
+- If `DigitalRadioEngine` cannot be found, the plugin stays loaded: spots, filters, DXCC and worked status still work, only click-to-QSY is disabled. If cty.dat cannot be loaded at all, DXCC flags degrade to the spot's `country` field and `dxccWorked` stays at whatever the log provides.
+- No personal data is stored by this plugin: it only reads the local logbook, fetches the two public spot feeds and caches `cty.dat`. Spot text comes from third-party feeds and is displayed as plain text.
 
 ## 中文说明
 
-**tx5dr-dx-spots（DX Spots 面板）**：挂在 TX-5DR **主页**右侧（iframe，slot `main-right`，page `dx-spots`）的独立小模块，展示实时 DX spot，可按**波段 / 模式 / 已通联·未通联**过滤，**点击某条 spot 即 QSY** 到该频率。只读日志、只拉公共 spot 源，不写日志、不发射。
+**tx5dr-dx-spots（DX Spots 面板）v1.1.0**：挂在 TX-5DR **主页**右侧（iframe，slot `main-right`，page `dx-spots`）的独立小模块。界面模仿紧凑的报点面板：顶部标题 + 呼号·网格、四个统计 chip、刷新按钮、数据源状态点、日志统计行、两个页签 + “只看新目标” + 波段下拉、模式下拉 + 搜索框、圆角报点行。只读日志、只拉公共 spot 源，不写日志、不发射。
 
 - **数据源**：并行拉取 HamQTH DX 集群 CSV（`spotUrl`，默认 `https://www.hamqth.com/dxc_csv.php?limit=400`）与 DX Summit JSON（`dxsummitEnabled` / `dxsummitUrl`，默认 `https://www.dxsummit.fi/api/v1/spots?limit=1000`），单路 12 s 超时。按「呼号 + 波段」合并去重（取时间较新者，备注/国家/大洲/ADIF 号互补），超过 `spotTtlMinutes` 过期，每个波段保留最新 `maxSpots` 条；定时刷新（`refreshSeconds`，最短 15 s）并支持「刷新」按钮。
 - **波段**由频率（kHz）得出：160M / 80M / 60M / 40M / 30M / 20M / 17M / 15M / 12M / 10M / 6M / 2M / 70CM。
 - **模式**先从备注文本识别（FT8、FT4、FT2、JS8、JT65、JT9、MSK144、WSPR、RTTY、PSK、OLIVIA、MFSK、THOR、SSTV、CW、SSB/USB/LSB/PHONE、FM、AM、DMR、C4FM、D-STAR）；文本认不出时依次按 FT4 / FT8 拨号频率（±2.5 kHz）、CW 段、RTTY 段、FM 段推断，HF 波段默认 SSB，其它为 OTHER。
-- **已通联 / 未通联**：读取本机所有操作员的日志（`ctx.operator.getOtherOperators()` → `ctx.logbook.forCallsign(callsign).readQsoSnapshot()`，权限 `logbook:read`，结果缓存 10 秒），据此把每条 spot 标成 **已通联**（本波段已通联）、**其他波段**（呼号通过，但只在别的波段）、**未通联**（从未通联）。日志里频率单位是 Hz 且没有 band 字段，波段由 `frequency / 1000` 计算。
-- **面板**：波段 tab（只列当前有 spot 的波段 + 全部）、模式 tab（只列当前出现的模式 + 全部）、通联筛选（全部 / 未通联 / 已通联）、搜索框（呼号 / 国家 / 备注 / spotter）。每行显示 UTC 时间、DX 呼号、频率 kHz、波段、模式、通联徽标、国家、备注、spotter；**点击一行即 QSY**。页面每 5 秒 `getState` 轮询（隐藏时跳过），仅在 spot、通联状态、筛选或语言变化时重建列表；用 `window.tx5dr.resize` 上报高度让 iframe 自适应；所有外部文本都用 `textContent` 写入，不拼 HTML。界面语言跟随 `window.tx5dr.locale`（中 / 英）。
-- **QSY**：与 CQ WW CW 插件相同，通过包装 `DigitalRadioEngine.prototype.getStatus` 捕获引擎单例；点击时调用 `engine.radioManager.setFrequency(hz)`（kHz × 1000），电台未连接或引擎未就绪时用 toast 提示失败原因。
-- **兼容性**：要求 TX-5DR ≥ 1.1.0、插件 API ≥ 2.6.0；类型 `utility`、实例范围 `global`，权限 `network` + `logbook:read`。纯 ESM JavaScript，只用 Node 内置模块与全局 `fetch` / `AbortController`（Node 18+），**无原生代码、无平台相关路径**；`DigitalRadioEngine` 导出在运行时扫描宿主 `packages/server/dist`、`packages/contracts/dist` 定位（候选根覆盖 Linux / Windows / macOS：`TX5DR_HOME`、插件目录上级、`process.resourcesPath`、可执行文件目录、`process.argv`、工作目录，另追加 `/opt/tx5dr`、`/usr/share/tx5dr` 作为 Linux 默认值）。
+- **通联 / DXCC 判断**：读取本机所有操作员的日志（`ctx.operator.getOtherOperators()` → `ctx.logbook.forCallsign(callsign).readQsoSnapshot()`，权限 `logbook:read`，缓存 10 秒），得到四组集合：呼号（any）、呼号 + 波段（band）、DXCC 实体（dxcc）、实体 + 波段（dxccBand）。QSO 的实体取 `qso.dxccEntity`，为空时用 cty.dat 按呼号查；波段由 `frequency / 1000` 计算（日志存 Hz，无 band 字段）。
+- **cty.dat**：从 `https://www.country-files.com/cty/cty.dat` 下载（与 CQ WW CW 插件同源），缓存到 `<dataRoot>/plugin-data/tx5dr-dx-spots/cty.dat`，24 小时刷新一次，下载失败用缓存；按去掉 `/P`、`/M` 等后缀后的最长前缀匹配（`BG5FRH` → China，`DL1AA/P` → Fed. Rep. of Germany）。下载与缓存都没有时退回 spot 自带的 `country` 字段。
+- **徽标优先级**：**新 DXCC**（实体从未通联）→ **新波段**（实体通过但本波段没通过）→ **已通联**（本波段通过）→ **其他波段**（呼号通过，只在别的波段）→ **未通联**。
+- **统计 chip**：未通 DXCC 候选（橙，实体未通过的 spot 数）、新波段（蓝）、已通 DXCC（`dxccWorked / 340`）、报点（池内总数）。`340` 是当前 DXCC 实体参考总数（`TOTAL_DXCC`），已通数来自本地日志。
+- **筛选**：页签「未通 DXCC」（`newDxcc` 的 spot）与「全部报点」（默认）；复选框「只看新目标」= `newDxcc || newBand`；波段下拉、模式下拉（只列池内出现的值 + 全部）、搜索框（呼号 / 国家 / 备注 / spotter / 本地化国家名）。
+- **每行**：DX 呼号、频率 MHz、波段 + 模式、彩色徽标、UTC 时间；第二行：旗帜 + ISO 代码 + 国家名 + 备注（截断）。**点击一行即 QSY**（`engine.radioManager.setFrequency(hz)`，kHz × 1000），成功/失败用底部 toast 提示。
+- **页面**：每 5 秒 `getState` 轮询，仅在 spot、通联/DXCC 集合、筛选或语言变化时重建列表；用 `window.tx5dr.resize` 上报高度让 iframe 自适应；所有外部文本都用 `textContent` 写入，不拼 HTML；界面语言跟随 `window.tx5dr.locale`（中 / 英），国家名用 `Intl.DisplayNames` 本地化。
+- **QSY 引擎捕获**：与 CQ WW CW 插件相同，通过包装 `DigitalRadioEngine.prototype.getStatus` 捕获引擎单例。
+- **兼容性**：要求 TX-5DR ≥ 1.1.0、插件 API ≥ 2.6.0；类型 `utility`、实例范围 `global`，权限 `network` + `logbook:read`。纯 ESM JavaScript，只用 Node 内置模块与全局 `fetch` / `AbortSignal.timeout`（Node 18+），**无原生代码、无平台相关路径**；`DigitalRadioEngine` 导出在运行时扫描宿主 `packages/server/dist`、`packages/contracts/dist` 定位（候选根覆盖 Linux / Windows / macOS：`TX5DR_HOME`、插件目录上级、`process.resourcesPath`、可执行文件目录、`process.argv`、工作目录，另追加 `/opt/tx5dr`、`/usr/share/tx5dr` 作为 Linux 默认值）。插件数据目录由插件自身位置推导（`<dataRoot>/plugin-data/tx5dr-dx-spots`），各平台布局一致。
 - **启用**：新拷入的插件是「已安装、未启用」，需在 TX-5DR 插件管理里启用一次（等价于在宿主配置写入 `plugins.configs['tx5dr-dx-spots'] = { "enabled": true, "settings": {} }`），之后随服务自启。
-- **日志**：`DX Spots panel installed {…}`（版本与生效设置）、`DX Spots: refresh error`、`DX Spots: QSY`、`DX Spots: logbook read failed`、`DX Spots: DigitalRadioEngine export not found; QSY will be disabled`（找不到引擎导出时插件仍加载，spot / 过滤 / 通联状态可用，仅点击 QSY 失效）。
-- **隐私**：插件本身不保存任何个人数据——只读本机日志、只拉上述两个公共 spot 源；spot 文本来自第三方，按纯文本显示。
+- **日志**：`DX Spots panel installed {…}`（版本与生效设置）、`DX Spots: cty.dat downloaded`、`DX Spots: cty table ready`、`DX Spots: refresh error`、`DX Spots: QSY`、`DX Spots: logbook read failed`、`DX Spots: DigitalRadioEngine export not found; QSY will be disabled`。
+- **降级**：找不到 `DigitalRadioEngine` 时插件仍加载，spot / 筛选 / DXCC / 通联状态可用，仅点击 QSY 失效；cty.dat 完全拿不到时 DXCC 判断退回 spot 的 `country` 字段，已通 DXCC 仍按日志统计。
+- **隐私**：插件本身不保存任何个人数据——只读本机日志、只拉上述两个公共 spot 源并缓存 `cty.dat`；spot 文本来自第三方，按纯文本显示。

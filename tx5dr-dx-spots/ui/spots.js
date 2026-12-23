@@ -1,348 +1,585 @@
 /**
  * DX Spots 面板前端。
- * 只通过 window.tx5dr.invoke 取数据（getState / refresh / qsy / getLocaleStrings），
- * 所有外部文本一律用 textContent 写入，不拼 HTML。
+ * 只通过 window.tx5dr.invoke 取数据（getState / refresh / qsy / getLocaleStrings）；
+ * 所有外部文本（呼号、备注、国家名…）一律用 textContent 写入，不拼 HTML。
  */
+(function () {
+    'use strict';
 
-const POLL_MS = 5000;
-const MAX_ROWS = 500;
+    var POLL_MS = 5000;
+    var MAX_ROWS = 500;
 
-const el = {
-    status: document.getElementById('status'),
-    refresh: document.getElementById('refresh'),
-    bandTabs: document.getElementById('bandTabs'),
-    modeTabs: document.getElementById('modeTabs'),
-    workedTabs: document.getElementById('workedTabs'),
-    search: document.getElementById('search'),
-    count: document.getElementById('count'),
-    error: document.getElementById('error'),
-    list: document.getElementById('list'),
-    empty: document.getElementById('empty'),
-    toast: document.getElementById('toast'),
-};
-
-let strings = {};
-let state = null;
-let locale = 'en';
-let band = 'ALL';
-let mode = 'ALL';
-let worked = 'ALL';
-let query = '';
-let renderKey = '';
-let tabSig = '';
-let busy = false;
-let toastTimer = 0;
-let lastHeight = 0;
-
-function invoke(action, data) {
-    if (!window.tx5dr) {
-        return Promise.reject(new Error('bridge unavailable'));
+    function $(id) {
+        return document.getElementById(id);
     }
-    return window.tx5dr.ready.then(() => window.tx5dr.invoke(action, data));
-}
 
-function errText(error) {
-    return error instanceof Error ? error.message : String(error);
-}
-
-function tr(key, fallback) {
-    const value = strings[key];
-    return typeof value === 'string' && value ? value : (fallback ?? key);
-}
-
-function pad2(n) {
-    return String(n).padStart(2, '0');
-}
-
-function fmtUtc(ms) {
-    if (!ms) {
-        return '';
-    }
-    const d = new Date(ms);
-    return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
-}
-
-function fmtUtcFull(ms) {
-    if (!ms) {
-        return '';
-    }
-    const d = new Date(ms);
-    return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
-}
-
-function applyStaticStrings() {
-    document.querySelectorAll('[data-i18n]').forEach((node) => {
-        node.textContent = tr(node.getAttribute('data-i18n'), node.textContent);
-    });
-    document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
-        node.placeholder = tr(node.getAttribute('data-i18n-placeholder'), node.placeholder);
-    });
-    el.search.placeholder = tr('search', el.search.placeholder);
-    document.title = tr('dxSpotsTitle', document.title);
-}
-
-function makeTab(label, active, onClick) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `tab${active ? ' active' : ''}`;
-    b.textContent = label;
-    b.addEventListener('click', onClick);
-    return b;
-}
-
-function pick(next, tabSigReset) {
-    return () => {
-        next();
-        tabSigReset();
+    var el = {
+        operator: $('operator'),
+        cNewDxcc: $('cNewDxcc'),
+        cNewBand: $('cNewBand'),
+        cWorkedDxcc: $('cWorkedDxcc'),
+        cTotalDxcc: $('cTotalDxcc'),
+        cTotalSpots: $('cTotalSpots'),
+        refresh: $('refresh'),
+        error: $('error'),
+        sources: $('sources'),
+        logline: $('logline'),
+        tabNewDxcc: $('tabNewDxcc'),
+        tabAll: $('tabAll'),
+        tNewDxcc: $('tNewDxcc'),
+        tAll: $('tAll'),
+        onlyNew: $('onlyNew'),
+        bandSel: $('bandSel'),
+        modeSel: $('modeSel'),
+        search: $('search'),
+        list: $('list'),
+        empty: $('empty'),
+        foot: $('foot'),
+        toast: $('toast'),
     };
-}
 
-function renderTabs() {
-    const bands = state?.bands ?? [];
-    const modes = state?.modes ?? [];
-    const sig = `${locale}|${bands.join(',')}|${modes.join(',')}`;
-    if (sig === tabSig) {
-        return;
-    }
-    tabSig = sig;
+    var strings = {};
+    var state = null;
+    var locale = 'en';
+    var tab = 'all';          // 'all' | 'newdxcc'
+    var onlyNew = false;
+    var band = 'ALL';
+    var mode = 'ALL';
+    var query = '';
+    var selectSig = '';
+    var renderKey = '';
+    var busy = false;
+    var toastTimer = 0;
+    var lastHeight = 0;
+    var displayNames = null;
+    var countryCache = {};
 
-    el.bandTabs.replaceChildren();
-    el.bandTabs.appendChild(makeTab(tr('all', 'All'), band === 'ALL', pick(() => { band = 'ALL'; }, () => { tabSig = ''; render(); })));
-    for (const b of bands) {
-        el.bandTabs.appendChild(makeTab(b, band === b, pick(() => { band = b; }, () => { tabSig = ''; render(); })));
-    }
+    // ───────────────────────── 基础工具 ─────────────────────────
 
-    el.modeTabs.replaceChildren();
-    el.modeTabs.appendChild(makeTab(tr('all', 'All'), mode === 'ALL', pick(() => { mode = 'ALL'; }, () => { tabSig = ''; render(); })));
-    for (const m of modes) {
-        el.modeTabs.appendChild(makeTab(m, mode === m, pick(() => { mode = m; }, () => { tabSig = ''; render(); })));
-    }
-
-    el.workedTabs.replaceChildren();
-    el.workedTabs.appendChild(makeTab(tr('all', 'All'), worked === 'ALL', pick(() => { worked = 'ALL'; }, () => { tabSig = ''; render(); })));
-    el.workedTabs.appendChild(makeTab(tr('unworked', 'Unworked'), worked === 'unworked', pick(() => { worked = 'unworked'; }, () => { tabSig = ''; render(); })));
-    el.workedTabs.appendChild(makeTab(tr('worked', 'Worked'), worked === 'worked', pick(() => { worked = 'worked'; }, () => { tabSig = ''; render(); })));
-}
-
-function renderSpot(s) {
-    const row = document.createElement('div');
-    row.className = 'spot';
-    row.title = tr('qsyTip', 'Click to QSY');
-
-    const line1 = document.createElement('div');
-    line1.className = 'line1';
-    const time = document.createElement('span');
-    time.className = 'time';
-    time.textContent = fmtUtc(s.time);
-    const call = document.createElement('span');
-    call.className = 'call';
-    call.textContent = s.call;
-    const freq = document.createElement('span');
-    freq.className = 'freq';
-    freq.textContent = Number(s.khz).toFixed(1);
-    const bandChip = document.createElement('span');
-    bandChip.className = 'chip band';
-    bandChip.textContent = s.band;
-    const modeChip = document.createElement('span');
-    modeChip.className = 'chip mode';
-    modeChip.textContent = s.mode || 'OTHER';
-    const badge = document.createElement('span');
-    badge.className = `badge ${s.status || 'new'}`;
-    badge.textContent = s.status === 'worked'
-        ? tr('statusWorked', 'Worked')
-        : (s.status === 'other' ? tr('statusOther', 'Other band') : tr('statusNew', 'New'));
-    line1.append(time, call, freq, bandChip, modeChip, badge);
-
-    const line2 = document.createElement('div');
-    line2.className = 'line2';
-    if (s.country) {
-        const c = document.createElement('span');
-        c.className = 'country';
-        c.textContent = s.country;
-        line2.appendChild(c);
-    }
-    if (s.comment) {
-        const c = document.createElement('span');
-        c.className = 'comment';
-        c.textContent = s.comment;
-        line2.appendChild(c);
-    }
-    if (s.spotter) {
-        const c = document.createElement('span');
-        c.className = 'spotter';
-        c.textContent = `de ${s.spotter}`;
-        line2.appendChild(c);
+    function sdk() {
+        return window.tx5dr;
     }
 
-    row.append(line1, line2);
-    row.addEventListener('click', () => {
-        void onQsy(s);
-    });
-    return row;
-}
-
-function updateStatus() {
-    if (!state) {
-        return;
-    }
-    el.status.textContent = state.lastRefreshAt
-        ? tr('updatedAt', 'Updated {time} UTC').replace('{time}', fmtUtcFull(state.lastRefreshAt))
-        : tr('loading', 'Loading…');
-    el.error.textContent = state.lastError || '';
-    el.error.title = state.lastError || '';
-}
-
-function render(force = false) {
-    if (!state) {
-        return;
-    }
-    renderTabs();
-    updateStatus();
-    const key = `${state.spotVersion}|${state.workedStamp}|${band}|${mode}|${worked}|${query}|${locale}`;
-    if (!force && key === renderKey) {
-        return;
-    }
-    renderKey = key;
-
-    const q = query.trim().toUpperCase();
-    const all = state.spots || [];
-    const filtered = all.filter((s) => {
-        if (band !== 'ALL' && s.band !== band) {
-            return false;
+    function tr(key, vars) {
+        var text = strings[key];
+        if (typeof text !== 'string') {
+            text = key;
         }
-        if (mode !== 'ALL' && (s.mode || 'OTHER') !== mode) {
-            return false;
+        if (vars) {
+            text = text.replace(/\{(\w+)\}/g, function (m, name) {
+                return vars[name] === undefined ? m : String(vars[name]);
+            });
         }
-        if (worked === 'worked' && !s.worked) {
-            return false;
+        return text;
+    }
+
+    function errText(error) {
+        if (!error) {
+            return '';
         }
-        if (worked === 'unworked' && s.worked) {
-            return false;
+        return String(error.message || error);
+    }
+
+    async function invoke(action, data) {
+        return sdk().invoke(action, data || {});
+    }
+
+    function fmtKhz(khz) {
+        var n = Number(khz);
+        return (Number.isFinite(n) ? n.toFixed(3) : '—') + ' MHz';
+    }
+
+    function fmtTime(ms) {
+        if (!ms) {
+            return '—';
         }
-        if (q) {
-            const hay = `${s.call} ${s.country || ''} ${s.comment || ''} ${s.spotter || ''}`.toUpperCase();
-            if (!hay.includes(q)) {
-                return false;
+        var d = new Date(ms);
+        function p2(n) {
+            return String(n).padStart(2, '0');
+        }
+        return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+    }
+
+    function fmtFull(ms) {
+        if (!ms) {
+            return '';
+        }
+        try {
+            return new Date(ms).toLocaleString(locale.toLowerCase().indexOf('zh') === 0 ? 'zh-CN' : 'en-GB', { hour12: false });
+        }
+        catch (e) {
+            return new Date(ms).toISOString();
+        }
+    }
+
+    function flagEmoji(iso) {
+        var cc = String(iso || '').toUpperCase();
+        if (!/^[A-Z]{2}$/.test(cc)) {
+            return '';
+        }
+        try {
+            return String.fromCodePoint(0x1f1e6 + cc.charCodeAt(0) - 65, 0x1f1e6 + cc.charCodeAt(1) - 65);
+        }
+        catch (e) {
+            return '';
+        }
+    }
+
+    function localCountry(iso) {
+        var cc = String(iso || '').toUpperCase();
+        if (!/^[A-Z]{2}$/.test(cc)) {
+            return '';
+        }
+        if (Object.prototype.hasOwnProperty.call(countryCache, cc)) {
+            return countryCache[cc];
+        }
+        var name = '';
+        try {
+            if (!displayNames && typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+                displayNames = new Intl.DisplayNames([locale.toLowerCase().indexOf('zh') === 0 ? 'zh-CN' : 'en'], { type: 'region' });
+            }
+            if (displayNames) {
+                name = displayNames.of(cc) || '';
             }
         }
-        return true;
-    });
-
-    const shown = filtered.slice(0, MAX_ROWS);
-    const frag = document.createDocumentFragment();
-    for (const s of shown) {
-        frag.appendChild(renderSpot(s));
+        catch (e) {
+            name = '';
+        }
+        countryCache[cc] = name;
+        return name;
     }
-    el.list.replaceChildren(frag);
-    el.empty.hidden = filtered.length > 0;
-    el.count.textContent = tr('count', 'Showing {shown} / {total} spots')
-        .replace('{shown}', String(shown.length))
-        .replace('{total}', String(filtered.length));
-    reportHeight();
-}
 
-function flash(text) {
-    el.toast.textContent = text;
-    el.toast.hidden = false;
-    el.toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-        el.toast.classList.remove('show');
-        setTimeout(() => {
+    function makeSpan(cls, text) {
+        var span = document.createElement('span');
+        span.className = cls;
+        if (text !== undefined && text !== null) {
+            span.textContent = String(text);
+        }
+        return span;
+    }
+
+    function applyStaticStrings() {
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i++) {
+            var key = nodes[i].getAttribute('data-i18n');
+            var text = tr(key);
+            if (text !== key) {
+                nodes[i].textContent = text;
+            }
+        }
+        if (el.search) {
+            el.search.placeholder = tr('search');
+        }
+        document.title = tr('dxSpotsTitle');
+    }
+
+    // ───────────────────────── 渲染 ─────────────────────────
+
+    function updateRefreshButton() {
+        if (!el.refresh) {
+            return;
+        }
+        el.refresh.disabled = busy;
+        el.refresh.textContent = tr(busy ? 'refreshing' : 'refresh');
+    }
+
+    function showError(text) {
+        if (el.error) {
+            el.error.textContent = text || '';
+        }
+    }
+
+    function toast(text) {
+        if (!el.toast) {
+            return;
+        }
+        el.toast.textContent = text;
+        el.toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
             el.toast.hidden = true;
-        }, 220);
-    }, 2200);
-}
-
-async function onQsy(s) {
-    try {
-        await invoke('qsy', { khz: s.khz });
-        flash(tr('qsyOk', 'QSY to {khz} kHz').replace('{khz}', Number(s.khz).toFixed(1)));
+        }, 2200);
     }
-    catch (error) {
-        flash(tr('qsyFail', 'QSY failed: {msg}').replace('{msg}', errText(error)));
-    }
-}
 
-async function poll(forceRefresh) {
-    try {
-        const next = await invoke(forceRefresh ? 'refresh' : 'getState');
-        state = next;
-        if (band !== 'ALL' && !(state.bands || []).includes(band)) {
-            band = 'ALL';
-            tabSig = '';
+    function renderChrome(st) {
+        var totals = st.totals || {};
+        el.cNewDxcc.textContent = String(totals.newDxcc || 0);
+        el.cNewBand.textContent = String(totals.newBand || 0);
+        el.cWorkedDxcc.textContent = String(st.dxccWorked || 0);
+        el.cTotalDxcc.textContent = String(st.totalDxcc || 340);
+        el.cTotalSpots.textContent = String(totals.total || 0);
+
+        var op = st.operator || {};
+        var opText = [op.callsign, op.grid].filter(Boolean).join(' · ');
+        el.operator.textContent = opText;
+        el.operator.hidden = !opText;
+
+        // 数据源状态点
+        var frag = document.createDocumentFragment();
+        var sources = Array.isArray(st.sources) ? st.sources : [];
+        for (var i = 0; i < sources.length; i++) {
+            var s = sources[i];
+            var status = !s.enabled ? tr('srcOff') : (s.ok ? tr('srcOk') : tr('srcFail'));
+            var span = document.createElement('span');
+            span.className = 'src ' + (!s.enabled ? 'off' : (s.ok ? 'ok' : 'fail'));
+            span.appendChild(makeSpan('dot', ''));
+            span.appendChild(makeSpan('txt', s.name + ' ' + status));
+            span.title = s.enabled ? (s.ok ? s.name : s.name + ': ' + (s.error || 'error')) : s.name + ': ' + tr('srcOff');
+            frag.appendChild(span);
         }
-        if (mode !== 'ALL' && !(state.modes || []).includes(mode)) {
-            mode = 'ALL';
-            tabSig = '';
-        }
-        render();
-    }
-    catch (error) {
-        el.status.textContent = '—';
-        el.error.textContent = errText(error);
-    }
-}
+        el.sources.replaceChildren(frag);
 
-function reportHeight() {
-    const h = Math.ceil(document.body.scrollHeight);
-    if (Math.abs(h - lastHeight) >= 4) {
-        lastHeight = h;
+        // 日志行
+        var line = document.createDocumentFragment();
+        var dot = makeSpan('dot', '');
+        if (Number(st.qsoCount) > 0) {
+            dot.className = 'dot on';
+        }
+        line.appendChild(dot);
+        line.appendChild(makeSpan('txt', tr('logLine', { dxcc: st.dxccWorked || 0, qso: st.qsoCount || 0 })));
+        el.logline.replaceChildren(line);
+
+        el.tNewDxcc.textContent = String(totals.newDxcc || 0);
+        el.tAll.textContent = String(totals.total || 0);
+
+        el.tabNewDxcc.classList.toggle('active', tab === 'newdxcc');
+        el.tabAll.classList.toggle('active', tab === 'all');
+        el.onlyNew.checked = onlyNew;
+
+        var counts = st.sourceCounts || {};
+        el.foot.textContent = tr('footLine', {
+            h: counts.hamqth || 0,
+            d: counts.dxsummit || 0,
+            time: fmtTime(st.lastRefreshAt),
+        });
+
+        if (st.lastError) {
+            showError(st.lastError);
+        }
+        else if (!state) {
+            showError(tr('loading'));
+        }
+        else {
+            showError('');
+        }
+    }
+
+    function renderSelects(st) {
+        var bands = Array.isArray(st.bands) ? st.bands : [];
+        var modes = Array.isArray(st.modes) ? st.modes : [];
+        var sig = bands.join(',') + '|' + modes.join(',') + '|' + locale;
+
+        if (sig !== selectSig) {
+            selectSig = sig;
+
+            var bFrag = document.createDocumentFragment();
+            var optAll = document.createElement('option');
+            optAll.value = 'ALL';
+            optAll.textContent = tr('bandAll');
+            bFrag.appendChild(optAll);
+            for (var i = 0; i < bands.length; i++) {
+                var o = document.createElement('option');
+                o.value = bands[i];
+                o.textContent = bands[i];
+                bFrag.appendChild(o);
+            }
+            el.bandSel.replaceChildren(bFrag);
+
+            var mFrag = document.createDocumentFragment();
+            var mAll = document.createElement('option');
+            mAll.value = 'ALL';
+            mAll.textContent = tr('modeAll');
+            mFrag.appendChild(mAll);
+            for (var j = 0; j < modes.length; j++) {
+                var mo = document.createElement('option');
+                mo.value = modes[j];
+                mo.textContent = modes[j] === 'OTHER' ? '—' : modes[j];
+                mFrag.appendChild(mo);
+            }
+            el.modeSel.replaceChildren(mFrag);
+
+            if (band !== 'ALL' && bands.indexOf(band) < 0) {
+                band = 'ALL';
+            }
+            if (mode !== 'ALL' && modes.indexOf(mode) < 0) {
+                mode = 'ALL';
+            }
+        }
+
+        el.bandSel.value = band;
+        el.modeSel.value = mode;
+    }
+
+    function badgeOf(s) {
+        if (s.newDxcc) {
+            return { cls: 'newdxcc', text: tr('badgeNewDxcc') };
+        }
+        if (s.newBand) {
+            return { cls: 'newband', text: tr('badgeNewBand') };
+        }
+        if (s.workedBand) {
+            return { cls: 'worked', text: tr('badgeWorked') };
+        }
+        if (s.worked) {
+            return { cls: 'otherband', text: tr('badgeOtherBand') };
+        }
+        return { cls: 'unworked', text: tr('badgeUnworked') };
+    }
+
+    function buildRow(s) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'spot';
+        row.title = tr('qsyTip');
+
+        var line1 = document.createElement('div');
+        line1.className = 'line1';
+        line1.appendChild(makeSpan('call', s.call || ''));
+        line1.appendChild(makeSpan('freq', fmtKhz(s.khz)));
+        line1.appendChild(makeSpan('bm', (String(s.band || '').toLowerCase() + ' ' + (s.mode || 'OTHER')).trim()));
+        var badge = badgeOf(s);
+        line1.appendChild(makeSpan('badge ' + badge.cls, badge.text));
+        var time = makeSpan('time', fmtTime(s.time));
+        time.title = fmtFull(s.time);
+        line1.appendChild(time);
+        row.appendChild(line1);
+
+        var line2 = document.createElement('div');
+        line2.className = 'line2';
+        var flag = flagEmoji(s.iso);
+        if (flag) {
+            line2.appendChild(makeSpan('flag', flag));
+        }
+        var country = makeSpan('country', '');
+        if (s.iso) {
+            country.appendChild(makeSpan('cc', s.iso));
+        }
+        country.appendChild(document.createTextNode(s.dxcc || s.country || '—'));
+        line2.appendChild(country);
+        if (s.comment) {
+            var comment = makeSpan('comment', s.comment);
+            comment.title = s.comment;
+            line2.appendChild(comment);
+        }
+        row.appendChild(line2);
+
+        row.addEventListener('click', function () {
+            onQsy(s);
+        });
+        return row;
+    }
+
+    function visibleSpots(st) {
+        var q = query.trim().toLowerCase();
+        var spots = Array.isArray(st.spots) ? st.spots : [];
+        return spots.filter(function (s) {
+            if (tab === 'newdxcc' && !s.newDxcc) {
+                return false;
+            }
+            if (onlyNew && !(s.newDxcc || s.newBand)) {
+                return false;
+            }
+            if (band !== 'ALL' && s.band !== band) {
+                return false;
+            }
+            if (mode !== 'ALL' && (s.mode || 'OTHER') !== mode) {
+                return false;
+            }
+            if (q) {
+                var hay = [s.call, s.dxcc, s.country, localCountry(s.iso), s.comment, s.spotter, s.band, s.mode]
+                    .filter(Boolean).join(' ').toLowerCase();
+                if (hay.indexOf(q) < 0) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    function renderList(st) {
+        var rows = visibleSpots(st).slice(0, MAX_ROWS);
+        var frag = document.createDocumentFragment();
+        for (var i = 0; i < rows.length; i++) {
+            frag.appendChild(buildRow(rows[i]));
+        }
+        el.list.replaceChildren(frag);
+        el.empty.hidden = rows.length > 0;
+        if (rows.length === 0) {
+            el.empty.textContent = tr('empty');
+        }
+    }
+
+    function render(st) {
+        if (!st) {
+            return;
+        }
+        renderChrome(st);
+        renderSelects(st);
+
+        var key = [
+            tab, onlyNew ? 1 : 0, band, mode, query, locale,
+            st.spotVersion, st.workedStamp, st.ctyReady ? 1 : 0,
+            st.totals && st.totals.total,
+            st.lastRefreshAt,
+        ].join('|');
+        if (key !== renderKey) {
+            renderKey = key;
+            renderList(st);
+            reportHeight();
+        }
+    }
+
+    function reportHeight() {
         try {
-            window.tx5dr?.resize?.(h + 2);
+            var wrap = document.querySelector('.wrap');
+            if (!wrap) {
+                return;
+            }
+            var h = Math.ceil(wrap.getBoundingClientRect().height);
+            if (h > 0 && Math.abs(h - lastHeight) >= 2) {
+                lastHeight = h;
+                if (sdk() && typeof sdk().resize === 'function') {
+                    sdk().resize(h);
+                }
+            }
         }
-        catch {
+        catch (e) {
             // ignore
         }
     }
-}
 
-async function init() {
-    try {
-        locale = window.tx5dr?.locale || 'en';
-        strings = (await invoke('getLocaleStrings', { locale })) || {};
-    }
-    catch {
-        // 没有桥时用默认英文
-    }
-    applyStaticStrings();
+    // ───────────────────────── 交互 ─────────────────────────
 
-    el.search.addEventListener('input', () => {
-        query = el.search.value;
-        render();
-    });
-    el.refresh.addEventListener('click', async () => {
+    async function onRefresh() {
         if (busy) {
             return;
         }
         busy = true;
-        el.refresh.disabled = true;
-        el.refresh.textContent = tr('refreshing', 'Refreshing…');
+        updateRefreshButton();
         try {
-            await poll(true);
+            var st = await invoke('refresh');
+            if (st) {
+                state = st;
+                render(st);
+            }
+        }
+        catch (error) {
+            showError(errText(error));
         }
         finally {
             busy = false;
-            el.refresh.disabled = false;
-            el.refresh.textContent = tr('refresh', 'Refresh');
+            updateRefreshButton();
         }
-    });
-
-    if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(() => reportHeight()).observe(document.body);
     }
 
-    await poll(false);
-    setInterval(() => {
-        if (!document.hidden) {
-            void poll(false);
+    async function onQsy(spot) {
+        try {
+            await invoke('qsy', { khz: spot.khz });
+            toast(tr('qsyOk', { khz: spot.khz }));
         }
-    }, POLL_MS);
-}
+        catch (error) {
+            toast(tr('qsyFail', { msg: errText(error) }));
+        }
+    }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { void init(); });
-}
-else {
-    void init();
-}
+    async function poll() {
+        if (busy) {
+            return;
+        }
+        try {
+            var st = await invoke('getState');
+            if (st) {
+                state = st;
+                render(st);
+            }
+        }
+        catch (error) {
+            // 静默重试；用户点刷新会显示错误
+        }
+    }
+
+    function bindEvents() {
+        el.refresh.addEventListener('click', onRefresh);
+
+        el.tabNewDxcc.addEventListener('click', function () {
+            tab = 'newdxcc';
+            render(state);
+        });
+        el.tabAll.addEventListener('click', function () {
+            tab = 'all';
+            render(state);
+        });
+        el.onlyNew.addEventListener('change', function () {
+            onlyNew = !!el.onlyNew.checked;
+            render(state);
+        });
+        el.bandSel.addEventListener('change', function () {
+            band = el.bandSel.value || 'ALL';
+            render(state);
+        });
+        el.modeSel.addEventListener('change', function () {
+            mode = el.modeSel.value || 'ALL';
+            render(state);
+        });
+        el.search.addEventListener('input', function () {
+            query = el.search.value || '';
+            render(state);
+        });
+        window.addEventListener('resize', reportHeight);
+    }
+
+    async function loadStrings(nextLocale) {
+        locale = String(nextLocale || 'en');
+        displayNames = null;
+        countryCache = {};
+        try {
+            strings = await invoke('getLocaleStrings', { locale: locale });
+        }
+        catch (error) {
+            strings = {};
+        }
+        applyStaticStrings();
+    }
+
+    async function init() {
+        await sdk().ready;
+
+        await loadStrings(sdk().locale || 'en');
+
+        if (typeof sdk().onLocaleChange === 'function') {
+            sdk().onLocaleChange(function (value) {
+                var next = typeof value === 'string' ? value : ((value && (value.locale || (value.detail && value.detail.locale))) || sdk().locale || 'en');
+                loadStrings(next).then(function () {
+                    selectSig = '';
+                    renderKey = '';
+                    updateRefreshButton();
+                    render(state);
+                });
+            });
+        }
+
+        bindEvents();
+        updateRefreshButton();
+
+        try {
+            var st = await invoke('getState');
+            if (st) {
+                state = st;
+                render(st);
+            }
+        }
+        catch (error) {
+            showError(errText(error));
+        }
+
+        setInterval(poll, POLL_MS);
+        reportHeight();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    }
+    else {
+        init();
+    }
+})();

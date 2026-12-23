@@ -9,34 +9,42 @@
 <body>
   <div class="wrap">
     <header class="head">
+      <span class="head-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"></circle><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg>
+      </span>
       <span class="title" data-i18n="dxSpotsTitle">DX Spots</span>
-      <span class="status" id="status">—</span>
-      <button class="ghost" id="refresh" data-i18n="refresh">Refresh</button>
+      <span class="op" id="operator"></span>
     </header>
 
-    <div class="filters">
-      <div class="filter-row">
-        <span class="filter-label" data-i18n="filterBand">Band</span>
-        <span class="tabs" id="bandTabs"></span>
-      </div>
-      <div class="filter-row">
-        <span class="filter-label" data-i18n="filterMode">Mode</span>
-        <span class="tabs" id="modeTabs"></span>
-      </div>
-      <div class="filter-row">
-        <span class="filter-label" data-i18n="filterWorked">Worked</span>
-        <span class="tabs" id="workedTabs"></span>
-      </div>
-      <input id="search" class="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search call / country / comment" />
+    <div class="chips">
+      <span class="chip chip-orange"><span data-i18n="chipNewDxcc">New DXCC candidates</span><b id="cNewDxcc">0</b></span>
+      <span class="chip chip-blue"><span data-i18n="chipNewBand">New band</span><b id="cNewBand">0</b></span>
+      <span class="chip chip-grey"><span data-i18n="chipWorkedDxcc">DXCC worked</span><b id="cWorkedDxcc">0</b><span>/</span><span id="cTotalDxcc">340</span></span>
+      <span class="chip chip-grey"><span data-i18n="chipSpots">Spots</span><b id="cTotalSpots">0</b></span>
     </div>
 
-    <div class="meta">
-      <span id="count">—</span>
-      <span id="error" class="err"></span>
+    <div class="refresh-row">
+      <button class="refresh" id="refresh" data-i18n="refresh">Refresh</button>
+      <span class="err" id="error"></span>
+    </div>
+
+    <div class="sources" id="sources"></div>
+    <div class="logline" id="logline"></div>
+
+    <div class="tabs-row">
+      <button class="tab" id="tabNewDxcc"><span data-i18n="tabNewDxcc">New DXCC</span><b id="tNewDxcc">0</b></button>
+      <button class="tab active" id="tabAll"><span data-i18n="tabAll">All spots</span><b id="tAll">0</b></button>
+      <label class="chk"><input type="checkbox" id="onlyNew" /><span data-i18n="onlyNew">New targets only</span></label>
+      <select class="sel" id="bandSel" aria-label="band"></select>
+    </div>
+    <div class="tabs-row tabs-row--second">
+      <select class="sel" id="modeSel" aria-label="mode"></select>
+      <input id="search" class="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search call / country / comment" />
     </div>
 
     <div id="list" class="list"></div>
     <div id="empty" class="empty" data-i18n="empty" hidden>No spots</div>
+    <div class="foot" id="foot"></div>
   </div>
   <div class="toast" id="toast" hidden></div>
   <script src="spots.js"></script>
