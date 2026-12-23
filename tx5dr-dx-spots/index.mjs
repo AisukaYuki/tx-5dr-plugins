@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,
@@ -1197,12 +1197,14 @@ async function buildState() {
         const dxcc = String(hit?.country || spot.country || '').trim();
         const dxccKey = dxcc.toUpperCase();
         const dxccWorked = dxccKey ? worked.dxcc.has(dxccKey) : false;
-        const dxccBandWorked = dxccKey ? worked.dxccBand.has(`${dxccKey}|${spot.band}`) : false;
+        // DXCC 是否通联过：看全部记录（任意波段、任意呼号，同一实体都算）。
         const newDxcc = !!dxccKey && !dxccWorked;
-        const newBand = !!dxccKey && dxccWorked && !dxccBandWorked;
+        // 通联波段状态：以呼号为单位。
         const workedBand = worked.band.has(key);
         const workedAny = worked.any.has(spot.call);
         const newCall = !workedAny;
+        // 新波段：这个呼号以前通联过（别的波段），但当前 spot 的波段没通联过。
+        const newBand = workedAny && !workedBand;
         return {
             ...spot,
             dxcc,

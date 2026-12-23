@@ -1,6 +1,6 @@
 # tx5dr-dx-spots
 
-**DX Spots Panel** — a standalone module that sits on the TX-5DR main page and shows live DX spots. Version **1.2.2** makes the spot list follow the page height: inside the main-right panel the page fills the iframe, the list takes all the remaining height and scrolls only when there are more spots than fit. It keeps the v1.2.1 rule that the worked status follows the spot's own band only (with a **New call** badge for calls never worked on any band), the v1.2.0 Telnet sources (DX cluster and RBN), the compact panel layout (stat chips, tabs, source status dots, rounded spot rows) and bundled country-flag images.
+**DX Spots Panel** — a standalone module that sits on the TX-5DR main page and shows live DX spots. Version **1.2.3** fixes the badge logic: band-worked status is per **callsign** (New band = this call was worked on other bands but not on this spot's band, shown together with Unworked and without New call), while the DXCC judgment uses the **whole log** (New DXCC = entity never worked on any band by any callsign). It keeps the v1.2.2 page-height list, the v1.2.1 per-spot-band worked status, the v1.2.0 Telnet sources (DX cluster and RBN), the compact panel layout and bundled country-flag images.
 
 > 中文说明见文末。
 
@@ -25,12 +25,12 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - From the log it builds four sets: calls worked (`any`), **call + band** (`band`), **DXCC entities** (`dxcc`) and **entity + band** (`dxccBand`). The entity of a QSO is `qso.dxccEntity`; if that is empty it is looked up from the callsign via cty.dat. The band of a QSO is computed from `frequency / 1000` (the logbook stores Hz and has no band field).
 - **cty.dat**: downloaded from `https://www.country-files.com/cty/cty.dat` (the same source the CQ WW CW plugin uses) and cached at `<dataRoot>/plugin-data/tx5dr-dx-spots/cty.dat`; refreshed every 24 h, and the cached copy is reused when the download fails. Callsigns are matched by longest prefix after stripping `/P`, `/M`, etc. (`BG5FRH` → China, `DL1AA/P` → Fed. Rep. of Germany). If neither the download nor the cache is available, the plugin falls back to the spot's own `country` field.
 - Every spot gets flags and badges:
-  - **New DXCC** (`newDxcc`) — this entity is not in your log at all;
-  - **New band** (`newBand`) — the entity is worked, but never on this band;
+  - **New DXCC** (`newDxcc`) — this DXCC entity has never been worked in the whole log (any band, any callsign); the DX judgment uses all records;
+  - **New band** (`newBand`) — this **callsign** has been worked before, but only on other bands — not on this spot's band. Band-worked status is per callsign;
   - **Worked** (`workedBand`) — this call is already in the log **on this band**;
-  - **Unworked** — this call is not in the log on this band. Worked status follows the spot's own band only: a call worked on another band but not on this band is still **Unworked** (there is no separate "other band" badge any more);
-  - **New call** (`newCall`) — this call is not in the log on any band at all. Shown only on unworked spots; a call worked on another band but not on this band gets Unworked without New call.
-  - The DXCC badge (New DXCC / New band) is shown first when applicable, then the worked-status badge, then New call.
+  - **Unworked** — this call is not in the log on this band (even if the entity or the call was worked on another band);
+  - **New call** (`newCall`) — this call is not in the log on any band at all. Shown only on unworked spots; a call worked on another band but not on this band gets **New band + Unworked** without New call.
+  - Order: New DXCC (if any), New band (if any), Worked / Unworked, New call (if any). Example: a call worked on 20 m and spotted on 40 m shows `New band` + `Unworked`, no New call.
 
 ### Panel UI (v1.1.1)
 - **Header**: broadcast icon, title, and the first operator's callsign · grid.
@@ -76,6 +76,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - No personal data is stored by this plugin: it only reads the local logbook, fetches the public spot feeds (HamQTH, DX Summit and, when enabled, the configured Telnet cluster / RBN) and caches `cty.dat`. Spot text comes from third-party feeds and is displayed as plain text. Telnet login calls are sent only to the configured cluster / RBN host.
 
 ### Version notes
+- **1.2.3** — Badge logic fix. Band-worked state is per callsign: **New band** now means this callsign was worked before but not on this spot's band (shown with **Unworked**, and no **New call**); **New call** is only for calls never worked on any band. The DXCC judgment uses the whole log: **New DXCC** = the entity has never been worked on any band by any callsign; **Worked** = this call was worked on this spot's band.
 - **1.2.2** — The spot list now follows the page height. The main-right panel is rendered with `fillHeight` (the iframe fills the pane), so the page becomes a full-height flex column: header, chips, source status and tabs stay fixed and the `.list` takes the remaining height (`flex: 1 1 auto; min-height: 0; max-height: none`) and scrolls inside when the spots overflow. When the page is embedded with `_autoHeight=1` elsewhere, the previous auto-height behaviour with a 470 px list cap is kept.
 - **1.2.1** — Worked status now follows only the current spot's band: a call worked on another band but not on this band is shown as **Unworked** (the "Other band" badge is gone). Unworked spots whose callsign has never been worked on any band get an additional **New call** badge.
 - **1.2.0** — Added two Telnet spot sources: a DX cluster (default `dxc.w1nr.net:23`, optional `SET/SKIMMER`) and a direct RBN stream (`telnet.reversebeacon.net:7000`), with settings and reconnect logic matching the CQ WW CW plugin. The footer now shows the count of each of the four sources.
@@ -84,7 +85,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 
 ## 中文说明
 
-**tx5dr-dx-spots（DX Spots 面板）v1.2.2**：挂在 TX-5DR **主页**右侧（iframe，slot `main-right`，page `dx-spots`）的独立小模块。v1.2.2 起 spots 列表跟随页面高度：面板内的页面撑满 iframe，列表占满剩余高度，超出的部分在列表内滚动；v1.2.1 起「通联状态」只看当前 spot 的波段（本波段没通联就标「未通联」，别的波段通没通不影响），并给从未在任何波段通联过的呼号加「新呼号」标记；同时保留 v1.2.0 新增的两路 Telnet 报点来源（DX 集群与 RBN 直连）。界面模仿紧凑的报点面板：顶部标题 + 呼号·网格、四个统计 chip、刷新按钮、数据源状态点、日志统计行、两个页签 + “只看新目标” + 波段下拉、模式下拉 + 搜索框、圆角报点行。只读日志、只拉公共 spot 源，不写日志、不发射。
+**tx5dr-dx-spots（DX Spots 面板）v1.2.3**：挂在 TX-5DR **主页**右侧（iframe，slot `main-right`，page `dx-spots`）的独立小模块。v1.2.3 修正徽标逻辑：波段通联状态以**呼号**为单位（「新波段」= 这个呼号在别的波段通联过、当前 spot 的波段没通联过，与「未通联」一起显示、不加「新呼号」），DXCC 判断看**全记录**（「新 DXCC」= 该实体从未在任何波段被任何呼号通联过）。v1.2.2 起 spots 列表跟随页面高度：面板内的页面撑满 iframe，列表占满剩余高度，超出的部分在列表内滚动；v1.2.1 起「通联状态」只看当前 spot 的波段（本波段没通联就标「未通联」，别的波段通没通不影响），并给从未在任何波段通联过的呼号加「新呼号」标记；同时保留 v1.2.0 新增的两路 Telnet 报点来源（DX 集群与 RBN 直连）。界面模仿紧凑的报点面板：顶部标题 + 呼号·网格、四个统计 chip、刷新按钮、数据源状态点、日志统计行、两个页签 + “只看新目标” + 波段下拉、模式下拉 + 搜索框、圆角报点行。只读日志、只拉公共 spot 源，不写日志、不发射。
 
 - **数据源（HTTP）**：并行拉取 HamQTH DX 集群 CSV（`spotUrl`，默认 `https://www.hamqth.com/dxc_csv.php?limit=400`）与 DX Summit JSON（`dxsummitEnabled` / `dxsummitUrl`，默认 `https://www.dxsummit.fi/api/v1/spots?limit=1000`），单路 12 s 超时。按「呼号 + 波段」合并去重（取时间较新者，备注/国家/大洲/ADIF 号互补），超过 `spotTtlMinutes` 过期，每个波段保留最新 `maxSpots` 条；定时刷新（`refreshSeconds`，最短 15 s）并支持「刷新」按钮。
 - **数据源（Telnet，与 CQ WW CW 插件同一套参数）**：**DX 集群**（`clusterEnabled` 默认开）`clusterHost` `dxc.w1nr.net`、`clusterPort` `23`，用 `clusterLogin` 或本机操作员呼号 + 随机 `-SSID`（如 `BG5FRH-27`）登录，看到 `Hello` 后发 `SET/DX`，`clusterSkimmer`（默认开）再发 `SET/SKIMMER` 让集群推送 RBN 的 CW skimmer 报点；断线 30 s 后重连，90 s 无数据发换行保活。**RBN 直连**（`rbnEnabled` 默认开）`rbnHost` `telnet.reversebeacon.net`、`rbnPort` `7000`，用 `rbnLogin` 或操作员呼号登录。两路都解析经典 `DX de SPOTTER: 14025.0 CALL comment 1234Z` 行，按频率得出波段（仅 160 m–6 m）、按备注识别模式，并入同一个 spot 池（`source: "cluster"` / `"rbn"`）。
@@ -92,7 +93,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - **模式**先从备注文本识别（FT8、FT4、FT2、JS8、JT65、JT9、MSK144、WSPR、RTTY、PSK、OLIVIA、MFSK、THOR、SSTV、CW、SSB/USB/LSB/PHONE、FM、AM、DMR、C4FM、D-STAR）；文本认不出时依次按 FT4 / FT8 拨号频率（±2.5 kHz）、CW 段、RTTY 段、FM 段推断，HF 波段默认 SSB，其它为 OTHER。
 - **通联 / DXCC 判断**：读取本机所有操作员的日志（`ctx.operator.getOtherOperators()` → `ctx.logbook.forCallsign(callsign).readQsoSnapshot()`，权限 `logbook:read`，缓存 10 秒），得到四组集合：呼号（any）、呼号 + 波段（band）、DXCC 实体（dxcc）、实体 + 波段（dxccBand）。QSO 的实体取 `qso.dxccEntity`，为空时用 cty.dat 按呼号查；波段由 `frequency / 1000` 计算（日志存 Hz，无 band 字段）。
 - **cty.dat**：从 `https://www.country-files.com/cty/cty.dat` 下载（与 CQ WW CW 插件同源），缓存到 `<dataRoot>/plugin-data/tx5dr-dx-spots/cty.dat`，24 小时刷新一次，下载失败用缓存；按去掉 `/P`、`/M` 等后缀后的最长前缀匹配（`BG5FRH` → China，`DL1AA/P` → Fed. Rep. of Germany）。下载与缓存都没有时退回 spot 自带的 `country` 字段。
-- **徽标**：DXCC 徽标（**新 DXCC**：实体从未通联；**新波段**：实体通联过但本波段没通过）在前；随后是**通联状态**（**已通联** = 这个呼号在当前 spot 的波段通联过；**未通联** = 当前波段没通联过，别的波段通没通不影响，不再有「其他波段」徽标）；未通联且这个呼号在任何波段都没通联过时再加一个**新呼号**徽标（其他波段通联过、当前波段未通联的不加「新呼号」）。
+- **徽标**：**新 DXCC**（该 DXCC 实体在全部记录里从未通联过，任意波段、任意呼号都算 → DX 判断看全记录）、**新波段**（这个**呼号**以前在别的波段通联过，但当前 spot 的波段没通联过 → 波段通联状态以呼号为单位）在前；随后是**通联状态**（**已通联** = 这个呼号在当前 spot 的波段通联过；**未通联** = 当前波段没通联过）；未通联且这个呼号在任何波段都没通联过时再加**新呼号**。例：某呼号 20 m 通联过、出现在 40 m spot → 显示 `新波段` + `未通联`，不加「新呼号」。
 - **统计 chip**：未通 DXCC 候选（橙，实体未通过的 spot 数）、新波段（蓝）、已通 DXCC（`dxccWorked / 340`）、报点（池内总数）。`340` 是当前 DXCC 实体参考总数（`TOTAL_DXCC`），已通数来自本地日志。
 - **筛选**：页签「未通 DXCC」（`newDxcc` 的 spot）与「全部报点」（默认）；复选框「只看新目标」= `newDxcc || newBand`；波段下拉、模式下拉（只列池内出现的值 + 全部）、搜索框（呼号 / 国家 / 备注 / spotter / 本地化国家名）。
 - **每行**：DX 呼号、频率 MHz、波段 + 模式、彩色徽标、UTC 时间；第二行：国旗图片（插件自带 `ui/flags/<iso>.png`，小写 ISO2 文件名）+ ISO 代码 + 国家名 + 备注（截断）。**点击一行即 QSY**（`engine.radioManager.setFrequency(hz)`，kHz × 1000），成功/失败用底部 toast 提示。
@@ -105,6 +106,7 @@ The plugin contributes an iframe panel `dx-spots-panel` (page `dx-spots`, slot *
 - **隐私**：插件本身不保存任何个人数据——只读本机日志、只拉上述公共 spot 源（HamQTH、DX Summit 以及启用时配置的 Telnet 集群 / RBN）并缓存 `cty.dat`；spot 文本来自第三方，按纯文本显示。Telnet 登录呼号只发送给所配置的集群 / RBN 主机。
 
 ### 版本说明
+- **1.2.3**：徽标逻辑修正。波段通联状态以呼号为单位：**新波段** = 这个呼号以前通联过、但当前 spot 的波段没通联过（与**未通联**一起显示，不加**新呼号**）；**新呼号**只给从未在任何波段通联过的呼号。DXCC 判断看全记录：**新 DXCC** = 该实体从未在任何波段被任何呼号通联过；**已通联** = 这个呼号在当前 spot 的波段通联过。
 - **1.2.2**：spots 列表跟随页面高度。主页右侧面板以 `fillHeight` 渲染（iframe 撑满面板），页面改为整高 flex 列：标题、统计 chip、来源状态、页签固定，`.list` 占满剩余高度（`flex: 1 1 auto; min-height: 0; max-height: none`），超出时列表内滚动；被别处以 `_autoHeight=1` 自动高度嵌入时保持原来的自然高度 + 470 px 列表上限。
 - **1.2.1**：通联状态只跟随当前 spot 的波段——别的波段通联过但本波段没通联的，也标「未通联」（去掉「其他波段」徽标）；未通联且从未在任何波段通联过的呼号额外加「新呼号」徽标。
 - **1.2.0**：新增两路 Telnet 报点来源——DX 集群（默认 `dxc.w1nr.net:23`，可选 `SET/SKIMMER`）与 RBN 直连（`telnet.reversebeacon.net:7000`），设置项与重连逻辑和 CQ WW CW 插件一致；页脚分别显示四路来源的条数。
