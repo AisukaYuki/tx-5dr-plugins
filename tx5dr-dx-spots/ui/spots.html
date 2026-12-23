@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="dxSpotsTitle">DX Spots</title>
+  <link rel="stylesheet" href="spots.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <span class="title" data-i18n="dxSpotsTitle">DX Spots</span>
+      <span class="status" id="status">—</span>
+      <button class="ghost" id="refresh" data-i18n="refresh">Refresh</button>
+    </header>
+
+    <div class="filters">
+      <div class="filter-row">
+        <span class="filter-label" data-i18n="filterBand">Band</span>
+        <span class="tabs" id="bandTabs"></span>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label" data-i18n="filterMode">Mode</span>
+        <span class="tabs" id="modeTabs"></span>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label" data-i18n="filterWorked">Worked</span>
+        <span class="tabs" id="workedTabs"></span>
+      </div>
+      <input id="search" class="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search call / country / comment" />
+    </div>
+
+    <div class="meta">
+      <span id="count">—</span>
+      <span id="error" class="err"></span>
+    </div>
+
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" data-i18n="empty" hidden>No spots</div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="spots.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+    "pluginName": "DX Spots",
+    "pluginDescription": "DX spots panel on the main page: HamQTH + DX Summit spots filtered by band, mode and worked / unworked status; click a spot to QSY.",
+    "dxSpotsTitle": "DX Spots",
+    "refreshSeconds": "Refresh interval (s)",
+    "refreshSecondsDescription": "How often to pull spots from HamQTH and DX Summit. Default 60 s.",
+    "maxSpots": "Spots per band",
+    "maxSpotsDescription": "How many newest spots to keep for each band. Default 100.",
+    "spotTtlMinutes": "Spot TTL (minutes)",
+    "spotTtlMinutesDescription": "Spots older than this are dropped from the pool. Default 30 minutes.",
+    "hamqthEnabled": "Enable HamQTH",
+    "hamqthEnabledDescription": "Use the HamQTH DX cluster CSV feed (includes the spotter's comment, often the mode).",
+    "spotUrl": "HamQTH spot URL",
+    "spotUrlDescription": "Default: https://www.hamqth.com/dxc_csv.php?limit=400",
+    "dxsummitEnabled": "Enable DX Summit",
+    "dxsummitEnabledDescription": "Use the DX Summit JSON snapshot as a second source.",
+    "dxsummitUrl": "DX Summit URL",
+    "dxsummitUrlDescription": "Default: https://www.dxsummit.fi/api/v1/spots?limit=1000"
+}

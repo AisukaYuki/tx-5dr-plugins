@@ -1,0 +1,19 @@
+{
+    "pluginName": "DX Spots 面板",
+    "pluginDescription": "主页右侧的 DX spots 面板：汇总 HamQTH 与 DX Summit，按波段、模式、已通联/未通联过滤；点击 spot 直接转频。",
+    "dxSpotsTitle": "DX Spots",
+    "refreshSeconds": "刷新间隔（秒）",
+    "refreshSecondsDescription": "拉取 HamQTH 与 DX Summit 的间隔，默认 60 秒。",
+    "maxSpots": "每波段条数上限",
+    "maxSpotsDescription": "每个波段各保留多少条最新 spot，默认 100。",
+    "spotTtlMinutes": "spot 保留时长（分钟）",
+    "spotTtlMinutesDescription": "池子里每条 spot 保留多久，超时就丢掉。默认 30 分钟。",
+    "hamqthEnabled": "启用 HamQTH",
+    "hamqthEnabledDescription": "用 HamQTH 的 DX Cluster CSV（带 spotter 的备注，通常写着模式）。",
+    "spotUrl": "HamQTH 地址",
+    "spotUrlDescription": "默认 https://www.hamqth.com/dxc_csv.php?limit=400",
+    "dxsummitEnabled": "启用 DX Summit",
+    "dxsummitEnabledDescription": "DX Summit 的 JSON 快照，作为第二路来源。",
+    "dxsummitUrl": "DX Summit 地址",
+    "dxsummitUrlDescription": "默认 https://www.dxsummit.fi/api/v1/spots?limit=1000"
+}

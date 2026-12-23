@@ -1,0 +1,49 @@
+{
+  "name": "tx5dr-plugin-tx5dr-dx-spots",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "build": "node -e \"console.log('No build step required: these plugins are plain ESM JavaScript.')\""
+  },
+  "tx5drPlugin": {
+    "pluginName": "tx5dr-dx-spots",
+    "title": "DX Spots Panel",
+    "description": "DX Spots panel on the main page: live HamQTH / DX Summit spots with band, mode and worked / unworked filters and click-to-QSY.",
+    "minPluginApiVersion": "2.6.0",
+    "entry": "index.mjs",
+    "include": [
+      {
+        "to": "index.mjs",
+        "from": "index.mjs"
+      },
+      {
+        "to": "tx5dr-plugin.json",
+        "from": "tx5dr-plugin.json"
+      },
+      {
+        "to": "ui",
+        "from": "ui"
+      },
+      {
+        "to": "locales",
+        "from": "locales"
+      }
+    ],
+    "categories": [
+      "dx",
+      "spots",
+      "panel"
+    ],
+    "keywords": [
+      "dx",
+      "dxspots",
+      "dxcluster",
+      "dxsummit",
+      "hamqth",
+      "qsy",
+      "worked"
+    ]
+  }
+}
