@@ -11,7 +11,7 @@
 | [`tx5dr-qrz-web-upload`](./tx5dr-qrz-web-upload) | 2.0.0 | 2.6.0 | 用 QRZ **网页账号密码**登录把本地 QSO 上传到 QRZ Logbook；只上传（不下载、不去重核对），支持每日定时与每隔 N 小时定时；与内置的 API Key 版 `qrz-sync` 相互独立。 |
 | [`tx5dr-cqww-cw`](./tx5dr-cqww-cw) | 1.0.0 | 2.6.0 | CQ WW CW 半自动比赛助手：DX spots（HamQTH CSV、DX Summit、DX 集群 / RBN）、点击 QSY、CW 宏、判重、实时计分记日志，导出 Cabrillo / ADIF。 |
 | [`tx5dr-dx-spots`](./tx5dr-dx-spots) | 1.2.4 | 2.6.0 | 主页右侧的 DX Spots 面板（v1.2.4）：实时 HamQTH / DX Summit / Telnet DX 集群 / RBN spot；新 DXCC 看全记录；新波段 / 已通联以呼号按当前 spot 波段判断（新波段 + 未通联；新呼号 = 从未在任何波段通联过），按波段、模式、只看新目标过滤，自带国旗图片，呼号后有 QRZ / HamQTH 查询链接，点击 QSY；仅 160 m–6 m。 |
-| [`tx5dr-wwa`](./tx5dr-wwa) | 1.0.1 | 2.6.0 | 主页右栏的 World Wide Award（hamaward.cloud）面板：OnAir 特设台 + DX 集群 spot；按波段 / 模式显示并过滤「今日已通 / 今日未通」（UTC 日，对照所有操作员的本地日志）；显示官网成绩（名次 / 积分 / QSO / 模式 / 波段）；spot 点击 QSY。活动编号可在设置里改（471 = WWA 2027，405 = WWA 2026）。 |
+| [`tx5dr-wwa`](./tx5dr-wwa) | 1.1.0 | 2.6.0 | 主页右栏的 World Wide Award（hamaward.cloud）面板：OnAir 特设台 + DX 集群 spot；按波段 / 模式显示并过滤「今日已通 / 今日未通」（UTC 日，对照所有操作员的本地日志）；显示官网成绩（名次 / 积分 / QSO / 模式 / 波段）；spot 点击 QSY。活动编号可在设置里改（471 = WWA 2027，405 = WWA 2026）。 |
 | [`tx5dr-cw-native-pin`](./tx5dr-cw-native-pin) | 1.1.1 | 2.5.0 | 用原生位操作 ioctl（TIOCMBIS/TIOCMBIC）驱动 CW 键控引脚，修 CP2105 ECI 接口的 `ENOTTY`。 |
 | [`tx5dr-cw-safe-keying`](./tx5dr-cw-safe-keying) | 1.0.0 | 2.5.0 | 离开 CW 模式时总是释放键控线并关闭 CW 串口，避免发射机被一直键控。 |
 | [`tx5dr-hamlib-ptt-guard`](./tx5dr-hamlib-ptt-guard) | 2.0.0 | 2.5.0 | 给每次 PTT 写入加硬超时，PTT-off 自动重试——CAT 卡住时 PTT 不会再挂死。 |

@@ -11,7 +11,7 @@ A TX-5DR main-page panel (right column, `main-right` slot) for the **World Wide 
 - **My today**: locally computed cells / points / special stations worked today (WWA counts once per day per band and per mode), plus the number of local QSOs read.
 - **Official score**: rank / total, points, QSO count, modes and bands read from the hamaward.cloud score page (tab 4) for your callsign.
 - **Tabs**: All / Not worked today / Worked today, "OnAir only" checkbox, band and mode selects (incl. a combined `DIGI` filter), and a free-text search over call / operator / spotter / comment.
-- **Rows**: callsign (click opens QRZ.com; the call itself is an `<a>`), frequency in MHz (spots only), band + mode, a **today worked / not worked** badge, and the spot time (UTC). Second line: `OnAir` / `Spot` tag, operator call (OnAir), spotter call and comment (spots).
+- **Rows**: callsign (click opens QRZ.com; the call itself is an `<a>`), frequency in MHz (spots only), band + mode, a **today worked / not worked** badge, and the spot time (UTC). Second line: `OnAir` / `Spot` tag, operator call (OnAir), spotter call and comment (spots). Third line: **every band + mode cell already worked with that callsign today** (e.g. `Worked today: 40m FT8 · 40m FT4`, or `none`), regardless of the row's own band/mode. WWDigi-style cues: a row already worked today has its callsign struck through; a callsign never worked before carries a `New call` badge; otherwise `New on band` appears when this band is new for that call.
 - **QSY**: clicking a DX cluster spot row tunes the radio to the spot frequency (the same runtime hook as the DX Spots plugin). OnAir rows have no frequency so they are not clickable; tune manually or wait for a spot.
 
 ## How it works
@@ -58,7 +58,7 @@ Copy this directory to `/var/lib/tx5dr/plugins/` on the TX-5DR host, `chown -R t
 ## Activation log
 
 ```text
-[Plugin:tx5dr-wwa] WWA panel installed { version: '1.0.1', callsign: '…', awardCode: '471', refreshSeconds: 90, scoreRefreshMinutes: 15 }
+[Plugin:tx5dr-wwa] WWA panel installed { version: '1.1.0', callsign: '…', awardCode: '471', refreshSeconds: 90, scoreRefreshMinutes: 15 }
 ```
 
 If the score page cannot be read, the panel shows `officialError` but keeps the OnAir / spot data. If the award page is temporary unreachable the last data is kept and the error appears after the Refresh button.
@@ -73,6 +73,7 @@ If the score page cannot be read, the panel shows `officialError` but keeps the 
 
 - WWA 2027 rules (from hamaward.cloud/wwa/rules): 1–31 January 2027 UTC; 80/40/20/15/10 m; CW / SSB / DIGI (FT8, FT4, FT2, RTTY, PSK); points CW 10, SSB 5, FT8/FT4/FT2 2, RTTY/PSK 5; a special station counts once per day on each band and mode; minimum 100 points for the award. The panel's band list still includes all HF bands (160–10 m) because real WWA pages list stations on 30/17/12 m as well.
 - hamaward.cloud can be very slow: the aw426 award page is ~420 KB and sometimes takes ten minutes to stream completely. The plugin's HTTP timeout is 15 minutes; a failed fetch keeps the last good data, and a new fetch is not started while the previous one is still running. Requests must carry a browser-like `User-Agent` (Node's default `node` UA is rejected with HTTP 403).
+- **Daily marking is per specific mode** (v1.1.0): FT8, FT4, FT2, RTTY, PSK, CW and SSB are tracked separately, so a 40m FT8 contact only makes the 40m FT8 cell worked today; a 40m FT4 row stays "not worked" until you work FT4 too. The per-call cell list on every row still shows today's contacts in all modes, so CW / SSB / RTTY / PSK hunting is covered as well.
 
 ---
 
@@ -87,7 +88,7 @@ If the score page cannot be read, the panel shows `officialError` but keeps the 
 - **本地今日**：今天在本地日志里已通的「格数 / 积分 / 特设台个数」（WWA 每个特设台每天每波段每模式只算一次），以及读到的本地 QSO 总数。
 - **官网成绩**：读成绩页（tab 4）得到的名次 / 总人数、积分、QSO、模式数、波段数。
 - **页签与过滤**：全部 / 今日未通 / 今日已通，只看 OnAir 复选框，波段与模式下拉（含合并的 `DIGI`），呼号 / 操作员 / spotter / 备注的搜索框。
-- **列表行**：呼号（点击打开 QRZ.com）、频率（仅 spot）、波段 + 模式、**今日已通 / 今日未通**徽标、时间（UTC）；第二行是 `OnAir` / `Spot` 标签、操作员（OnAir）、spotter 与备注（spot）。
+- **列表行**：呼号（点击打开 QRZ.com）、频率（仅 spot）、波段 + 模式、**今日已通 / 今日未通**徽标、时间（UTC）；第二行是 `OnAir` / `Spot` 标签、操作员（OnAir）、spotter 与备注（spot）；第三行是**该呼号今天已经通过的「波段 模式」格**（如「今日已通 40m FT8 · 40m FT4」，没有则显示「无」），与当前行的波段/模式无关，方便一眼看到这个台今天还差哪格。参考 WWDigi 的提示方式：今日已通的行呼号加删除线弱化；从未通联过的呼号显示「新呼号」徽标，否则在此前没通过的波段上显示「本波段新台」。
 - **点击 QSY**：点击 DX spot 行把电台转到该频率（与 DX Spots 插件同一个运行时钩子）。OnAir 没有频率，不能点击转频。
 
 ## 实现要点
@@ -134,7 +135,7 @@ tx5dr-wwa/
 ## 启动日志
 
 ```text
-[Plugin:tx5dr-wwa] WWA panel installed { version: '1.0.1', callsign: '…', awardCode: '471', refreshSeconds: 90, scoreRefreshMinutes: 15 }
+[Plugin:tx5dr-wwa] WWA panel installed { version: '1.1.0', callsign: '…', awardCode: '471', refreshSeconds: 90, scoreRefreshMinutes: 15 }
 ```
 
 成绩页失败时面板显示 `officialError`，OnAir / spot 仍保留；活动页暂时连不上时保留上次数据，点刷新后错误会显示在刷新按钮旁。
@@ -149,3 +150,4 @@ tx5dr-wwa/
 
 - WWA 2027 规则（hamaward.cloud/wwa/rules）：2027 年 1 月 1–31 日 UTC；80/40/20/15/10 米；CW / SSB / DIGI（FT8、FT4、FT2、RTTY、PSK）；积分 CW 10、SSB 5、FT8/FT4/FT2 2、RTTY/PSK 5；特设台每天每波段每模式只算一次；至少 100 分。面板波段表仍保留全部 HF 波段（160–10 米），因为真实的 WWA 活动页也会出现 30/17/12 米的台。
 - hamaward.cloud 有时非常慢：aw426 的活动页约 420 KB，本机网络下整页要几分钟到十分钟才下载完。插件 HTTP 超时设为 15 分钟；失败会保留上一次成功的数据，上一次抓取未结束时不会重复发起。请求必须带浏览器式 `User-Agent`（Node 默认的 `node` 会被 HTTP 403 拦截）。
+- **每日标记按具体模式**（v1.1.0）：FT8、FT4、FT2、RTTY、PSK、CW、SSB 各自独立——今天 40m FT8 通了，只把 40m FT8 这一格标成今日已通，40m FT4 那行仍然是今日未通。每行第三行的「该呼号今日已通格」则列出今天所有模式的已通格，所以 CW / SSB / RTTY / PSK 的通联情况也一并显示。

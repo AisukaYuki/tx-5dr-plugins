@@ -533,3 +533,59 @@ button.refresh:disabled {
 .toast[hidden] {
   display: none;
 }
+
+/* ---------- WWDigi 风格：已通联呼号划线弱化 / 新呼号 / 今日已通格 ---------- */
+.spot.worked .call-link {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  opacity: 0.6;
+}
+
+.spot.worked .call-link:hover {
+  text-decoration: underline line-through;
+  opacity: 1;
+}
+
+.badge.new-call {
+  color: var(--tx5dr-success, #16a34a);
+  background: color-mix(in srgb, var(--tx5dr-success, #16a34a) 16%, transparent);
+  border-color: color-mix(in srgb, var(--tx5dr-success, #16a34a) 46%, transparent);
+}
+
+.badge.new-band {
+  color: var(--tx5dr-primary, #2563eb);
+  background: var(--tx5dr-primary-soft, color-mix(in srgb, var(--tx5dr-primary, #2563eb) 11%, transparent));
+  border-color: color-mix(in srgb, var(--tx5dr-primary, #2563eb) 36%, transparent);
+}
+
+.line3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--tx5dr-text-secondary, #6b7280);
+}
+
+.today-label {
+  color: var(--tx5dr-text-secondary, #9ca3af);
+  white-space: nowrap;
+}
+
+.today-cell {
+  display: inline-flex;
+  align-items: center;
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--tx5dr-success, #16a34a);
+  background: color-mix(in srgb, var(--tx5dr-success, #16a34a) 12%, transparent);
+}
+
+.today-none {
+  color: var(--tx5dr-text-secondary, #9ca3af);
+}

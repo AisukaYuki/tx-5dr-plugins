@@ -355,6 +355,21 @@
         badge.textContent = t.workedToday ? tr('badgeWorked') : tr('badgeUnworked');
         line1.appendChild(badge);
 
+        if (t.newCall) {
+            var ncb = document.createElement('span');
+            ncb.className = 'badge new-call';
+            ncb.textContent = tr('badgeNewCall');
+            ncb.title = tr('newCallTip');
+            line1.appendChild(ncb);
+        }
+        else if (t.newOnBand) {
+            var nbb = document.createElement('span');
+            nbb.className = 'badge new-band';
+            nbb.textContent = tr('badgeNewBand');
+            nbb.title = tr('newBandTip');
+            line1.appendChild(nbb);
+        }
+
         var stamp = t.kind === 'spot' ? t.timeText : '';
         if (stamp) {
             // timeText 形如 "2026/01/16 12:03 UTC"：行内只显示 HH:MM UTC
@@ -399,6 +414,31 @@
             }
         }
         row.appendChild(line2);
+
+        // 参考 WWDigi「本波段新台 / 已通联划线」的思路：这里显示这个呼号今天所有已通的「波段 模式」格。
+        // 每日标记按具体模式算（FT8/FT4/FT2/RTTY/PSK/CW/SSB 各自独立），FT8 通了不会让 FT4 变已通。
+        var cells = Array.isArray(t.todayCells) ? t.todayCells : [];
+        var line3 = document.createElement('div');
+        line3.className = 'line3';
+        var todayTag = document.createElement('span');
+        todayTag.className = 'today-label';
+        todayTag.textContent = tr('todayLabel');
+        line3.appendChild(todayTag);
+        if (cells.length) {
+            for (var c = 0; c < cells.length; c++) {
+                var cell = document.createElement('span');
+                cell.className = 'today-cell';
+                cell.textContent = cells[c];
+                line3.appendChild(cell);
+            }
+        }
+        else {
+            var none = document.createElement('span');
+            none.className = 'today-none';
+            none.textContent = tr('todayNone');
+            line3.appendChild(none);
+        }
+        row.appendChild(line3);
 
         if (t.kind === 'spot' && t.khz > 0) {
             row.classList.add('qsy');

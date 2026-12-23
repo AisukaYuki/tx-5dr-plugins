@@ -29,7 +29,7 @@ import {
 const PLUGIN_NAME = 'tx5dr-wwa';
 const PAGE_ID = 'wwa';
 const PANEL_GROUP = 'wwa-panel';
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const BASE_URL = 'https://hamaward.cloud';
 // hamaward.cloud 页面很大、在部分网络下加载很慢（实测 aw426 约 420 KB 的整页下载约需十分钟）；
 // 超时按 15 分钟计；抓取失败的条目不会抛异常，保留上一次成功的数据。
@@ -162,6 +162,7 @@ let scoreInFlight = null;
 /** 本地已通联缓存（读日志簿较贵，缓存 10 秒；跨 UTC 日自动失效）。 */
 let workedCache = {
     at: 0, today: '', todaySet: new Set(), everSet: new Set(), cells: new Set(),
+    todayByCall: new Map(), everCalls: new Set(), everBandCalls: new Set(),
     todayPoints: 0, todayCells: 0, todayCalls: 0, totalQso: 0, readErrors: 0,
 };
 const WORKED_CACHE_MS = 10000;
@@ -426,6 +427,9 @@ async function loadWorked(force = false) {
     const todaySet = new Set();
     const everSet = new Set();
     const cells = new Set();
+    const todayByCall = new Map();
+    const everCalls = new Set();
+    const everBandCalls = new Set();
     let totalQso = 0;
     let readErrors = 0;
     for (const cs of callsigns) {
@@ -452,9 +456,17 @@ async function loadWorked(force = false) {
                 }
                 const key = `${call}|${band}|${mode}`;
                 everSet.add(key);
+                everCalls.add(call);
+                everBandCalls.add(`${call}|${band}`);
                 const dk = utcDateKey(Number(qso?.startTime) || 0);
                 if (dk === today) {
                     todaySet.add(key);
+                    let list = todayByCall.get(call);
+                    if (!list) {
+                        list = new Set();
+                        todayByCall.set(call, list);
+                    }
+                    list.add(`${band}|${mode}`);
                 }
                 // 特别台规则：呼号以 WWA 结尾（WWA 2026/2027 的特设台呼号都是 *WWA）。
                 if (dk === today && call.endsWith('WWA') && pointsForMode(mode) > 0) {
@@ -476,6 +488,7 @@ async function loadWorked(force = false) {
     }
     workedCache = {
         at: now, today, todaySet, everSet, cells,
+        todayByCall, everCalls, everBandCalls,
         todayPoints, todayCells: cells.size, todayCalls: callSet.size, totalQso, readErrors,
     };
     return workedCache;
@@ -512,6 +525,31 @@ function hasWorked(set, call, band, mode) {
     return false;
 }
 
+const MODE_SORT = ['CW', 'SSB', 'FT8', 'FT4', 'FT2', 'RTTY', 'PSK'];
+
+/** 某呼号今日已通联的「波段 模式」列表（如 ['40m FT8', '20m FT4']），按波段+具体模式排序。 */
+function todayCellsFor(call, worked) {
+    const set = worked?.todayByCall?.get?.(call);
+    if (!set) {
+        return [];
+    }
+    return Array.from(set)
+        .map((cell) => {
+            const parts = cell.split('|');
+            return { b: parts[0], m: parts[1], out: `${String(parts[0] || '').replace(/M$/, 'm')} ${parts[1]}` };
+        })
+        .sort((a, b) => {
+            const d = WWA_BAND_ORDER.indexOf(a.b) - WWA_BAND_ORDER.indexOf(b.b);
+            if (d !== 0) {
+                return d;
+            }
+            const ia = MODE_SORT.indexOf(a.m);
+            const ib = MODE_SORT.indexOf(b.m);
+            return (ia < 0 ? MODE_SORT.length : ia) - (ib < 0 ? MODE_SORT.length : ib);
+        })
+        .map((x) => x.out);
+}
+
 // ───────────────────────── 状态装配 ─────────────────────────
 
 async function buildState() {
@@ -542,6 +580,9 @@ async function buildState() {
             operator: x.operator || '', spotter: '', comment: '',
             workedToday: hasWorked(worked.todaySet, call, band, mode),
             workedEver: hasWorked(worked.everSet, call, band, mode),
+            todayCells: todayCellsFor(call, worked),
+            newCall: !worked.everCalls.has(call),
+            newOnBand: !worked.everBandCalls.has(`${call}|${band}`),
         });
     }
     for (const s of clusterState.spots) {
@@ -562,6 +603,9 @@ async function buildState() {
             sources: Array.isArray(s.sources) ? s.sources : [],
             workedToday: hasWorked(worked.todaySet, call, band, mode),
             workedEver: hasWorked(worked.everSet, call, band, mode),
+            todayCells: todayCellsFor(call, worked),
+            newCall: !worked.everCalls.has(call),
+            newOnBand: !worked.everBandCalls.has(`${call}|${band}`),
         });
     }
     targets.sort((a, b) => {
@@ -772,7 +816,7 @@ export default {
         scoreInFlight = null;
         clusterState = { at: 0, okAt: 0, ok: false, error: '', title: '', live: false, onair: [], spots: [] };
         scoreState = { at: 0, callsign: '', ok: false, error: '', totals: null, title: '', live: false };
-        workedCache = { at: 0, today: '', todaySet: new Set(), everSet: new Set(), cells: new Set(), todayPoints: 0, todayCells: 0, todayCalls: 0, totalQso: 0, readErrors: 0 };
+        workedCache = { at: 0, today: '', todaySet: new Set(), everSet: new Set(), cells: new Set(), todayByCall: new Map(), everCalls: new Set(), everBandCalls: new Set(), todayPoints: 0, todayCells: 0, todayCalls: 0, totalQso: 0, readErrors: 0 };
         log?.info?.('WWA panel unloaded');
     },
 };
@@ -796,6 +840,12 @@ const LOCALES = {
         statusWorked: '今日已通',
         badgeWorked: '今日已通',
         badgeUnworked: '今日未通',
+        badgeNewCall: '新呼号',
+        newCallTip: '首次与你通联的呼号（此前从未通联过）',
+        badgeNewBand: '本波段新台',
+        newBandTip: '此前从未在此波段通联过该呼号',
+        todayLabel: '今日已通',
+        todayNone: '无',
         tagOnAir: 'OnAir',
         tagSpot: 'Spot',
         myToday: '今日本地：{cells} 格 / {points} 分 · 特设台 {calls} 个',
@@ -836,6 +886,12 @@ const LOCALES = {
         statusWorked: 'Worked today',
         badgeWorked: 'Worked today',
         badgeUnworked: 'Not worked today',
+        badgeNewCall: 'New call',
+        newCallTip: 'Never worked this callsign before',
+        badgeNewBand: 'New on band',
+        newBandTip: 'Never worked this callsign on this band before',
+        todayLabel: 'Worked today',
+        todayNone: 'none',
         tagOnAir: 'OnAir',
         tagSpot: 'Spot',
         myToday: 'Local today: {cells} cells / {points} pts · {calls} special stations',
