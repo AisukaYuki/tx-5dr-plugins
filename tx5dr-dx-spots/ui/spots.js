@@ -112,17 +112,26 @@
         }
     }
 
-    function flagEmoji(iso) {
+    /** 国旗图片：用插件自带的 ui/flags/xx.png（小写 ISO2），Windows 不渲染国旗 emoji，所以用 PNG。 */
+    function flagImage(iso) {
         var cc = String(iso || '').toUpperCase();
         if (!/^[A-Z]{2}$/.test(cc)) {
-            return '';
+            return null;
         }
-        try {
-            return String.fromCodePoint(0x1f1e6 + cc.charCodeAt(0) - 65, 0x1f1e6 + cc.charCodeAt(1) - 65);
-        }
-        catch (e) {
-            return '';
-        }
+        var img = document.createElement('img');
+        img.className = 'flag';
+        img.alt = '';
+        img.decoding = 'async';
+        img.loading = 'lazy';
+        img.width = 20;
+        img.height = 13;
+        img.src = 'flags/' + cc.toLowerCase() + '.png';
+        img.addEventListener('error', function () {
+            if (img.parentNode) {
+                img.parentNode.removeChild(img);
+            }
+        });
+        return img;
     }
 
     function localCountry(iso) {
@@ -346,9 +355,9 @@
 
         var line2 = document.createElement('div');
         line2.className = 'line2';
-        var flag = flagEmoji(s.iso);
+        var flag = flagImage(s.iso);
         if (flag) {
-            line2.appendChild(makeSpan('flag', flag));
+            line2.appendChild(flag);
         }
         var country = makeSpan('country', '');
         if (s.iso) {

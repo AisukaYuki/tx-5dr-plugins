@@ -420,8 +420,11 @@ button.refresh:disabled {
 
 .flag {
   flex: none;
-  font-size: 12px;
-  line-height: 1;
+  display: block;
+  width: 19px;
+  height: auto;
+  border-radius: 1.5px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
 .country {

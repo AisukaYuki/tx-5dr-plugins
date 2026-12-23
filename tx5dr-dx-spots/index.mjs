@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const PLUGIN_NAME = 'tx5dr-dx-spots';
 const PAGE_ID = 'dx-spots';
 const PANEL_GROUP = 'dx-spots-panel';
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 const DEFAULT_SETTINGS = {
     refreshSeconds: 60,
@@ -144,8 +144,6 @@ const BANDS = [
     { band: '12M', low: 24890, high: 24990 },
     { band: '10M', low: 28000, high: 29700 },
     { band: '6M', low: 50000, high: 54000 },
-    { band: '2M', low: 144000, high: 148000 },
-    { band: '70CM', low: 420000, high: 450000 },
 ];
 const BAND_ORDER = BANDS.map((b) => b.band);
 const MODE_ORDER = ['CW', 'SSB', 'FT8', 'FT4', 'RTTY', 'PSK', 'FM', 'AM', 'OTHER'];
@@ -169,13 +167,13 @@ function normalizeBand(value) {
 }
 
 /** FT8 / FT4 常用拨号频率（kHz）。 */
-const FT8_DIALS = [1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074, 50313, 144174];
-const FT4_DIALS = [3575, 7047.5, 10140, 14080, 18104, 21140, 24919, 28180, 50318, 144170];
+const FT8_DIALS = [1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074, 50313];
+const FT4_DIALS = [3575, 7047.5, 10140, 14080, 18104, 21140, 24919, 28180, 50318];
 /** CW 段（kHz）。 */
 const CW_SEGMENTS = {
     '160M': [1800, 1840], '80M': [3500, 3580], '40M': [7000, 7040], '30M': [10100, 10130],
     '20M': [14000, 14070], '17M': [18068, 18095], '15M': [21000, 21070], '12M': [24890, 24915],
-    '10M': [28000, 28070], '6M': [50000, 50100], '2M': [144000, 144100], '70CM': [432000, 432100],
+    '10M': [28000, 28070], '6M': [50000, 50100],
 };
 /** 常见 RTTY 段（kHz）。 */
 const RTTY_SEGMENTS = {
@@ -184,7 +182,7 @@ const RTTY_SEGMENTS = {
 };
 /** FM 段（kHz）。 */
 const FM_SEGMENTS = {
-    '10M': [29500, 29700], '6M': [51000, 54000], '2M': [145500, 148000], '70CM': [433000, 450000],
+    '10M': [29500, 29700], '6M': [51000, 54000],
 };
 
 function near(khz, dial, tol) {
